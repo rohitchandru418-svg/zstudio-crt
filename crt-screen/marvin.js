@@ -6,8 +6,8 @@
 (function () {
   if (window.__marvin) return;
 
-  var PANEL_CSS = 'marvin-panel.css?v=46';
-  var PANEL_JS = 'marvin-panel.js?v=56';
+  var PANEL_CSS = 'marvin-panel.css?v=49';
+  var PANEL_JS = 'marvin-panel.js?v=58';
 
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -204,9 +204,17 @@
 
   dock.appendChild(btn);
   dock.appendChild(bubble);
+
+  /* on touch there is no hover to reveal the bot's role, so a standing
+     label makes the corner device read as tappable */
+  var label = el('span', 'marvin__label', 'Ask Marvin');
+  label.setAttribute('aria-hidden', 'true');
+  dock.appendChild(label);
+
   document.body.appendChild(dock);
 
   var GREETING = "Hi. Tell me what's broken.";
+  var touch = window.matchMedia('(hover: none)').matches;
 
   var LINES = [
     'Ask me about your workflow.',
@@ -339,7 +347,7 @@
   function greet() {
     if (greeted || btn.getAttribute('aria-expanded') === 'true') return;
     greeted = true;
-    say(GREETING, 12000);
+    say(GREETING, touch ? 5000 : 12000);
     emote('happy', 2200);
     if (!reduce) {
       bob.classList.add('is-nudging');

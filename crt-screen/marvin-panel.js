@@ -149,6 +149,13 @@
   head.appendChild(headId);
   head.appendChild(headRight);
 
+  /* a dedicated exit in the header for touch, where the footer close is far */
+  var headClose = el('button', 'mv-head__close');
+  headClose.type = 'button';
+  headClose.setAttribute('aria-label', 'Close the assistant');
+  headClose.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  head.appendChild(headClose);
+
   /* ---- stage: three channels, one tube ---- */
   var body = el('div', 'mv-body');
 
@@ -616,6 +623,7 @@
   });
 
   closeBtn.addEventListener('click', close);
+  headClose.addEventListener('click', close);
 
   /* ----------------------------------------------------------
      the log
@@ -1680,7 +1688,7 @@
       if (!document.querySelector('link[data-marvin-mind]')) {
         var l = document.createElement('link');
         l.rel = 'stylesheet';
-        l.href = 'marvin-mind.css?v=10';
+        l.href = 'marvin-mind.css?v=12';
         l.setAttribute('data-marvin-mind', '');
         document.head.appendChild(l);
       }

@@ -193,8 +193,8 @@ body {
   color: var(--paper);
   text-shadow: 0 0 20px rgb(255 244 226 / .14);
   font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: .18em;
+  font-size: var(--fs-2xs);
+  letter-spacing: var(--track-wide);
   text-transform: uppercase;
   cursor: pointer;
   position: relative;
@@ -258,15 +258,6 @@ html.is-reading .hero {
   pointer-events: none;
 }
 
-.hero__eyebrow {
-  margin: 0 0 20px;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: .2em;
-  text-transform: uppercase;
-  color: var(--paper-55);
-}
-
 /* prints ride behind the type; this keeps the headline legible when one
    passes under it, and reads as the tube's own falloff */
 .hero::before {
@@ -296,18 +287,9 @@ html.is-reading .hero {
 .hero__text {
   margin: 22px auto 30px;
   max-width: 42ch;
-  font-size: 15px;
-  line-height: 1.62;
-  color: var(--paper-70);
-}
-
-.hero__note {
-  margin: 18px 0 0;
-  font-family: var(--font-mono);
-  font-size: 9px;
-  letter-spacing: .22em;
-  text-transform: uppercase;
-  color: var(--paper-35);
+  font-size: var(--fs-md);
+  line-height: var(--lh-body);
+  color: var(--text-2);
 }
 
 .cta {
@@ -320,8 +302,8 @@ html.is-reading .hero {
   background: transparent;
   color: var(--paper);
   font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: .16em;
+  font-size: var(--fs-xs);
+  letter-spacing: var(--track-wide);
   text-transform: uppercase;
   cursor: pointer;
   transition: background .4s cubic-bezier(.16,1,.3,1),
@@ -341,6 +323,26 @@ html.is-reading .hero {
 }
 .cta:hover .cta__arrow { transform: translate(2px, -2px); }
 
+/* the phone's primary action, parked in the bottom corner within thumb reach.
+   It lives in the HUD so the story and menu layers paint over it. */
+.cta--float {
+  position: fixed;
+  z-index: 3;
+  left: calc(var(--crt-corner, 12px) + 14px);
+  bottom: calc(var(--crt-corner, 12px) + 14px + env(safe-area-inset-bottom));
+  display: none;
+  min-height: var(--tap);
+  padding: 12px 20px;
+  background: rgb(14 12 10 / .92);
+  box-shadow: 0 14px 34px rgb(0 0 0 / .5);
+  transition: opacity .3s ease;
+}
+html[data-layout="stack"] .cta--float { display: inline-flex; }
+/* the hero's own CTA would be redundant (and out of reach) on a phone */
+html[data-layout="stack"] .hero .cta { display: none; }
+/* the reading overlay is transparent, so the float button would show through */
+html.is-reading .cta--float { opacity: 0; pointer-events: none; }
+
 /* ------------------------------------------------------------
    menu
    ------------------------------------------------------------ */
@@ -350,10 +352,14 @@ html.is-reading .hero {
   z-index: 6;
   visibility: hidden;
   pointer-events: none;
+  /* stay painted until the panel has slid out, then drop out of the tree so
+     the close is animated rather than an instant pop */
+  transition: visibility 0s linear .62s;
 }
 .menu.is-open {
   visibility: visible;
   pointer-events: auto;
+  transition: visibility 0s;
 }
 
 .menu__scrim {
@@ -364,6 +370,7 @@ html.is-reading .hero {
   -webkit-backdrop-filter: blur(5px);
   opacity: 0;
   transition: opacity .5s ease;
+  will-change: opacity;
 }
 .menu.is-open .menu__scrim { opacity: 1; }
 
@@ -378,6 +385,7 @@ html.is-reading .hero {
   border-left: 1px solid var(--line);
   transform: translateX(100%);
   transition: transform .62s cubic-bezier(.16,1,.3,1);
+  will-change: transform;
 }
 .menu.is-open .menu__panel { transform: translateX(0); }
 
@@ -389,8 +397,8 @@ html.is-reading .hero {
 .menu__eyebrow,
 .menu__close {
   font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: .18em;
+  font-size: var(--fs-2xs);
+  letter-spacing: var(--track-wide);
   text-transform: uppercase;
   color: var(--paper-55);
 }
@@ -425,9 +433,9 @@ html.is-reading .hero {
 .menu__item:hover { padding-left: 10px; }
 .menu__index {
   font-family: var(--font-mono);
-  font-size: 9.5px;
-  letter-spacing: .16em;
-  color: var(--paper-35);
+  font-size: var(--fs-micro);
+  letter-spacing: var(--track-wide);
+  color: var(--text-3);
   transition: color .3s ease;
 }
 .menu__label {
@@ -444,9 +452,9 @@ html.is-reading .hero {
 }
 .menu__foot a {
   font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: .12em;
-  color: var(--paper-55);
+  font-size: var(--fs-2xs);
+  letter-spacing: var(--track-wide);
+  color: var(--text-3);
   text-decoration: none;
 }
 .menu__foot a:hover { color: var(--brand); }
@@ -461,12 +469,24 @@ html.is-reading .hero {
 
 @media (max-width: 760px) {
   :root { --pad: clamp(28px, 6vw, 48px); }
+  /* the HUD's default inset is tuned for the wide desktop corner; on a phone
+     it leaves the logo and menu stranded too far in from the edges */
+  .hud__top {
+    left: calc(var(--crt-corner, 12px) + 16px);
+    right: calc(var(--crt-corner, 12px) + 16px);
+  }
   .hero { width: 80vw; }
   .hero__title { font-size: clamp(30px, 8.6vw, 44px); }
-  .hero__text { font-size: 14px; margin: 18px auto 24px; }
-  .hero__eyebrow { font-size: 9px; letter-spacing: .16em; }
+  .hero__text { font-size: var(--fs-sm); margin: 18px auto 24px; }
   .sound__wave { width: 36px; }
   .hud__tools { gap: 12px; }
+  /* a full-screen backdrop blur inside the clipped tube is costly on phones
+     and reads as a shimmer; a flat scrim is smoother */
+  .menu__scrim {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: rgb(6 5 4 / .84);
+  }
 }
 
 /* ------------------------------------------------------------
@@ -493,11 +513,9 @@ html[data-layout="stack"] .hero__title {
   font-size: clamp(24px, min(8.4vw, 5.6vh), 38px);
 }
 html[data-layout="stack"] .hero__text {
-  font-size: clamp(11.5px, min(3.4vw, 2.05vh), 13px);
-  line-height: 1.5; margin: 8px auto 12px; max-width: 33ch;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-snug); margin: 8px auto 12px; max-width: 34ch;
 }
-html[data-layout="stack"] .hero__eyebrow { margin-bottom: 8px; }
-html[data-layout="stack"] .hero__note { margin-top: 10px; }
 html[data-layout="stack"] .cta { padding: 10px 18px; }
 html[data-layout="stack"] .brand { width: 72px; }
 /* the headline only fades away for the reading view; it must not also slide
@@ -516,13 +534,10 @@ html[data-layout="side"] .hero__title {
   font-size: clamp(20px, min(4.4vw, 7.2vh), 30px);
 }
 html[data-layout="side"] .hero__text {
-  font-size: clamp(10.5px, min(2.4vw, 1.9vh), 12px);
-  line-height: 1.45; margin: 8px 0 12px; max-width: 40ch;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-snug); margin: 8px 0 12px; max-width: 40ch;
 }
-html[data-layout="side"] .hero__eyebrow { margin-bottom: 6px; }
 html[data-layout="side"] .cta { padding: 8px 16px; }
-/* a landscape phone has no height to spare for the closing tagline */
-html[data-layout="side"] .hero__note { display: none; }
 html[data-layout="side"] .brand { width: 66px; }
 
 /* ------------------------------------------------------------
@@ -669,8 +684,8 @@ html.is-lean .fx__band { animation: none; opacity: 0; }
 .story__eyebrow {
   margin: 0 0 clamp(14px, 2vh, 22px);
   font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: .34em;
+  font-size: var(--fs-micro);
+  letter-spacing: .18em;
   text-transform: uppercase;
   color: var(--brand);
 }
@@ -687,18 +702,18 @@ html.is-lean .fx__band { animation: none; opacity: 0; }
 .story__meta {
   margin: clamp(12px, 1.6vh, 18px) 0 0;
   font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: .22em;
+  font-size: var(--fs-2xs);
+  letter-spacing: var(--track-wide);
   text-transform: uppercase;
-  color: var(--paper-55);
+  color: var(--text-3);
 }
 
 .story__body {
   margin: clamp(18px, 2.6vh, 30px) 0 0;
   max-width: 42ch;
-  font-size: clamp(14px, 1.15vw, 17px);
-  line-height: 1.62;
-  color: var(--paper-70);
+  font-size: var(--fs-md);
+  line-height: var(--lh-body);
+  color: var(--text-2);
 }
 
 .story__foot {
@@ -709,12 +724,12 @@ html.is-lean .fx__band { animation: none; opacity: 0; }
   padding-top: clamp(16px, 2.4vh, 24px);
   border-top: 1px solid var(--line);
   font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: .22em;
+  font-size: var(--fs-2xs);
+  letter-spacing: var(--track-wide);
   text-transform: uppercase;
 }
 
-.story__hint { color: var(--paper-35); }
+.story__hint { color: var(--text-3); }
 
 .story__next {
   color: var(--paper-70);
@@ -735,10 +750,10 @@ html.is-lean .fx__band { animation: none; opacity: 0; }
   padding: 8px 2px;
   border: 0;
   background: none;
-  color: var(--paper-55);
+  color: var(--text-3);
   font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: .24em;
+  font-size: var(--fs-2xs);
+  letter-spacing: var(--track-wide);
   text-transform: uppercase;
   cursor: pointer;
   transition: color .2s ease;
@@ -766,8 +781,18 @@ html.is-lean .fx__band { animation: none; opacity: 0; }
   .story__panel { grid-template-columns: 1fr; }
   .story__plate { width: var(--plate-w); justify-self: center; }
   .story__title { font-size: clamp(26px, 7vw, 38px); }
-  .story__body { font-size: 14px; }
+  .story__body { font-size: var(--fs-md); }
   .story__foot { margin-top: 20px; padding-top: 14px; }
+  /* there is no Esc key on a touch screen, so drop the hint and grow the
+     close button to a comfortable target */
+  .story__hint { display: none; }
+  .story__close {
+    padding: 12px;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    font-size: var(--fs-2xs);
+  }
 }
 
 /* --- keep the static glasswork off the canvas repaint --- */

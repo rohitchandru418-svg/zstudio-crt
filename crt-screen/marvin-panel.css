@@ -190,8 +190,8 @@
   align-items: center;
   gap: 9px;
   font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 10px;
-  letter-spacing: .22em;
+  font-size: var(--fs-xs);
+  letter-spacing: .12em;
   text-transform: uppercase;
   color: #efe8dc;
 }
@@ -212,10 +212,10 @@
 
 .mv-head__meta {
   font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 9.5px;
-  letter-spacing: .2em;
+  font-size: var(--fs-micro);
+  letter-spacing: var(--track-wide);
   text-transform: uppercase;
-  color: #8f877b;
+  color: var(--text-3);
 }
 
 /* ---- presence: the character, at panel scale ---- */
@@ -244,16 +244,16 @@
 .mv-face .marvin__body { filter: drop-shadow(0 4px 10px rgb(0 0 0 / .6)); }
 
 .mv-head__name {
-  font-size: 10px;
-  letter-spacing: .22em;
+  font-size: var(--fs-xs);
+  letter-spacing: .12em;
 }
 
 .mv-head__state {
   font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 8.5px;
-  letter-spacing: .16em;
+  font-size: var(--fs-2xs);
+  letter-spacing: var(--track-wide);
   text-transform: uppercase;
-  color: #8f877b;
+  color: var(--text-3);
   margin-left: 4px;
   min-width: 5ch;
 }
@@ -272,21 +272,22 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 6px 9px;
+  padding: 8px 11px;
+  min-height: 34px;
   background: none;
   border: 0;
   border-right: 1px solid rgb(239 232 220 / .09);
   font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 8.5px;
-  letter-spacing: .14em;
+  font-size: var(--fs-2xs);
+  letter-spacing: var(--track-wide);
   text-transform: uppercase;
-  color: #8f877b;
+  color: var(--text-3);
   cursor: pointer;
   transition: background .18s ease, color .18s ease;
 }
 
 .mv-ch:last-child { border-right: 0; }
-.mv-ch i { font-style: normal; opacity: .5; font-size: 8px; }
+.mv-ch i { font-style: normal; opacity: .5; font-size: 9.5px; }
 .mv-ch:not(:disabled):hover { color: #efe8dc; background: rgb(239 232 220 / .07); }
 .mv-ch[aria-selected="true"] { color: #0b0908; background: #efe8dc; }
 .mv-ch[aria-selected="true"] i { opacity: .62; }
@@ -303,10 +304,10 @@
   padding-top: 10px;
   border-top: 1px solid rgb(239 232 220 / .08);
   font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 9.5px;
-  letter-spacing: .16em;
+  font-size: var(--fs-2xs);
+  letter-spacing: var(--track-wide);
   text-transform: uppercase;
-  color: #8f877b;
+  color: var(--text-3);
   cursor: default;
   transition: color .3s ease;
 }
@@ -465,7 +466,7 @@
 
 .mv-greet {
   font-family: var(--font-ui, sans-serif);
-  font-size: clamp(20px, 2.4vw, 29px);
+  font-size: var(--fs-xl);
   line-height: 1.28;
   letter-spacing: -.012em;
   color: #efe8dc;
@@ -481,17 +482,17 @@
 
 .mv-line--marvin {
   font-family: var(--font-ui, sans-serif);
-  font-size: 15.5px;
-  line-height: 1.6;
+  font-size: var(--fs-md);
+  line-height: var(--lh-body);
   color: #efe8dc;
   max-width: 62ch;
 }
 
 .mv-line--user {
   font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 12px;
-  line-height: 1.65;
-  letter-spacing: .06em;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-body);
+  letter-spacing: var(--track-snug);
   text-transform: uppercase;
   color: #8f877b;
   border-left: 1px solid rgb(239 232 220 / .18);
@@ -562,8 +563,8 @@
 .mv-measure,
 .mv-input {
   font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 12.5px;
-  letter-spacing: .12em;
+  font-size: var(--fs-control);
+  letter-spacing: var(--track-snug);
   text-transform: uppercase;
   line-height: 1.5;
   white-space: pre;
@@ -588,9 +589,9 @@
 }
 
 .mv-input::placeholder {
-  color: #8f877b;
+  color: var(--text-3);
   text-transform: uppercase;
-  letter-spacing: .12em;
+  letter-spacing: var(--track-snug);
 }
 
 .mv-caret--input {
@@ -613,8 +614,8 @@
 .mv-send {
   flex: 0 0 auto;
   font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 9.5px;
-  letter-spacing: .2em;
+  font-size: var(--fs-2xs);
+  letter-spacing: var(--track-wide);
   text-transform: uppercase;
   color: #efe8dc;
   background: none;
@@ -640,10 +641,10 @@
 
 .mv-chip {
   font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 9.5px;
-  letter-spacing: .17em;
+  font-size: var(--fs-2xs);
+  letter-spacing: var(--track-wide);
   text-transform: uppercase;
-  color: #8f877b;
+  color: var(--text-3);
   background: none;
   border: 1px solid rgb(239 232 220 / .16);
   border-radius: 999px;
@@ -672,12 +673,13 @@
   padding-top: 12px;
   border-top: 1px solid rgb(239 232 220 / .08);
   font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 9.5px;
-  letter-spacing: .18em;
+  font-size: var(--fs-2xs);
+  letter-spacing: var(--track-wide);
   text-transform: uppercase;
 }
 
 .mv-foot a,
+.mv-foot__link,
 .mv-close {
   color: #8f877b;
   background: none;
@@ -692,6 +694,7 @@
 }
 
 .mv-foot a:hover,
+.mv-foot__link:hover,
 .mv-close:hover { color: #efe8dc; }
 
 .mv-close { display: inline-flex; align-items: center; gap: 7px; }
@@ -743,21 +746,74 @@
 /* ------------------------------------------------------------
    responsive
    ------------------------------------------------------------ */
+.mv-head__close { display: none; }
+
 @media (max-width: 760px) {
+  /* full-height sheet: a header bar, a scrolling thread, a pinned composer */
   .mv-panel {
-    /* the barrel's bottom curve eats the last ~40px, so the footer sits clear */
-    padding: 48px 26px calc(48px + env(safe-area-inset-bottom));
+    padding: calc(env(safe-area-inset-top, 0px) + 52px) 18px calc(env(safe-area-inset-bottom, 0px) + 12px);
   }
 
-  .mv-greet { font-size: 21px; max-width: none; }
+  .mv-head {
+    position: relative;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 0 48px 12px 0;      /* right gap clears the close button */
+  }
+  .mv-head__right { width: 100%; }
+  .mv-channels { width: 100%; }
+  .mv-ch { flex: 1 1 0; justify-content: center; padding: 9px 8px; min-height: 38px; }
+  .mv-ch i { display: inline; }
+
+  /* fade the thread as it slips under the header bar */
+  .mv-body {
+    -webkit-mask-image: linear-gradient(180deg, transparent, #000 14px);
+            mask-image: linear-gradient(180deg, transparent, #000 14px);
+    -webkit-overflow-scrolling: touch;
+  }
+  .mv-pane__scroll { padding-top: 10px; scroll-padding-top: 10px; }
+
+  .mv-greet { font-size: var(--fs-xl); max-width: none; line-height: 1.24; }
 
   .mv-glow { --gk: .5; }
-
   .mv-rim { padding: 3px; }
   .mv-rim::before { padding: 3px; filter: blur(10px) saturate(1.8); }
 
-  .mv-inputrow { position: sticky; bottom: 0; background: rgb(11 9 8 / .96); }
-  .mv-send { padding: 8px 10px; }
+  .mv-status { min-height: 30px; color: var(--text-2); }
+  .mv-chips { gap: 8px; }
+  .mv-chip { padding: 8px 12px; min-height: 36px; color: var(--text-2); }
+
+  .mv-inputrow {
+    position: sticky; bottom: 0;
+    gap: 8px; margin-top: 8px; padding-top: 8px;
+    background: #0b0908;
+  }
+  .mv-field { min-height: 46px; }
+  .mv-mic { width: 44px; height: 44px; }
+  .mv-send { height: 44px; padding: 0 14px; }
+
+  /* one human handoff + one big close; the voice controls are inert here */
+  .mv-foot { justify-content: space-between; align-items: center; gap: 12px; margin-top: 10px; }
+  .mv-voice, .mv-mute { display: none; }
+  .mv-foot__link { padding: 12px 0; min-height: var(--tap); color: var(--text-2); }
+  .mv-close {
+    min-height: var(--tap); padding: 0 18px;
+    border: 1px solid rgb(239 232 220 / .3); border-radius: var(--rad-pill);
+    color: #efe8dc; font-size: var(--fs-2xs); letter-spacing: var(--track-wide);
+  }
+  .mv-close kbd { display: none; }
+
+  /* a clear exit at the top-right, always in reach */
+  .mv-head__close {
+    display: inline-flex; align-items: center; justify-content: center;
+    position: absolute; top: -6px; right: -6px;
+    width: var(--tap); height: var(--tap);
+    border: 0; background: none; color: #efe8dc; cursor: pointer;
+    border-radius: 50%;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .mv-head__close:active { background: rgb(239 232 220 / .1); }
+  .mv-head__close svg { width: 22px; height: 22px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -824,8 +880,8 @@ html.mv-lock body {
 /* ---- requirements progress, next to the live line ---- */
 .mv-progress {
   font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 8.5px;
-  letter-spacing: .14em;
+  font-size: var(--fs-micro);
+  letter-spacing: var(--track-wide);
   text-transform: uppercase;
   color: #8f877b;
   white-space: nowrap;

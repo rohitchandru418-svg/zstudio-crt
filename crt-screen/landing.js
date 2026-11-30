@@ -22,6 +22,13 @@
     if (window.__marvin) window.__marvin.open({ intent: 'brief' });
   });
 
+  /* on a phone the hero CTA sits high, out of thumb reach, so the same action
+     is offered as a fixed button in the bottom corner (see .cta--float) */
+  var ctaFloat = document.getElementById('ctaFloat');
+  if (ctaFloat) ctaFloat.addEventListener('click', function () {
+    if (window.__marvin) window.__marvin.open({ intent: 'brief' });
+  });
+
   var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   var WORKS = [
@@ -1250,8 +1257,29 @@
     /* otherwise it keeps the hand's momentum, then settles where it lands */
     c.x = clamp(c.x, safe.left + c.w / 2, safe.right - c.w / 2);
     c.y = clamp(c.y, safe.top + c.h / 2, safe.bottom - c.h / 2);
+
+    /* the headline is a DOM layer over the canvas, so a sheet dropped under
+       it would vanish and stop responding. Nudge it to the nearer clear
+       side of the hero and settle it there, in place. */
+    var dropped = cardRectOf(c);
+    var nudged = false;
+    if (heroRect && dropped.right > heroRect.left && dropped.left < heroRect.right &&
+        dropped.bottom > heroRect.top && dropped.top < heroRect.bottom) {
+      var upY = heroRect.top - (dropped.bottom - c.y) - 6;
+      var downY = heroRect.bottom + (c.y - dropped.top) + 6;
+      var upOk = upY - (c.y - dropped.top) >= safe.top;
+      var downOk = downY + (dropped.bottom - c.y) <= safe.bottom;
+      if (downOk && (!upOk || Math.abs(downY - c.y) <= Math.abs(upY - c.y))) c.y = downY;
+      else if (upOk) c.y = upY;
+      if (upOk || downOk) {
+        c.y = clamp(c.y, safe.top + c.h / 2, safe.bottom - c.h / 2);
+        nudged = true;
+      }
+    }
+
     c.vx = clamp(c.vx, -2000, 2000);
     c.vy = clamp(c.vy, -2000, 2000);
+    if (nudged) { c.vx *= 0.25; c.vy = 0; }
     c.rx = clamp(c.x + c.vx * 0.14, safe.left + c.w / 2, safe.right - c.w / 2);
     c.ry = clamp(c.y + c.vy * 0.14, safe.top + c.h / 2, safe.bottom - c.h / 2);
     c.restRot = c.rot + clamp(c.vrot * 0.05, -0.08, 0.08);
@@ -1493,6 +1521,9 @@
      returning breeze + well hint — the page tidies itself
      ------------------------------------------------------------ */
   function stepBreeze(dt, now) {
+    /* the drift is an ambient desktop touch; on phones/tablets the shelf is a
+       deliberate grid, so nothing should wander off on its own */
+    if (lastMode !== 'desktop') return;
     if (reduceMotion.matches || storyOpen || stage.open || down || document.hidden) return;
     if (now - windLastInput < 5000) return;
     if (now - lastBreeze < 18000) return;
@@ -1500,7 +1531,7 @@
 
     var selected = [];
     cards.forEach(function (c) {
-      if (!c.home || c.drag || c.locked || c.breeze || c.settleLift || c.flying) return;
+      if (!c.home || c.free || c.drag || c.locked || c.breeze || c.settleLift || c.flying) return;
       var r = cardRectOf(c);
       var edge = Math.min(c.x - safe.left, safe.right - c.x, c.y - safe.top, safe.bottom - c.y);
       var hidden = false;
@@ -3047,7 +3078,7 @@
         : null;
 
       root.classList.add('is-closing');
-      if (lastFocus && lastFocus.focus) lastFocus.focus();
+      if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
 
       if (plate && home && !reduceMotion.matches) {
         var to = plate.getBoundingClientRect();
@@ -3104,10 +3135,10 @@
         lastFocus = document.activeElement;
         Sound.select();
         var first = menuEl.querySelector('.menu__close');
-        if (first) first.focus();
+        if (first) first.focus({ preventScroll: true });
       } else {
         Sound.hover();
-        if (lastFocus && lastFocus.focus) lastFocus.focus();
+        if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
       }
     }
 
@@ -3164,6 +3195,18 @@
     if (pending) cancelAnimationFrame(pending);
     pending = requestAnimationFrame(function () {
       pending = 0;
+      var nw = window.innerWidth, nh = window.innerHeight;
+      /* mobile browser chrome (the address bar) changes height only, in small
+         steps. Re-seating every print for that reads as a jiggle, so when the
+         width holds and the height barely moves, keep the seats and just
+         re-fit the canvas. */
+      var widthHeld = W && H && Math.abs(nw - W) <= 1;
+      var smallHeight = W && H && Math.abs(nh - H) <= 140;
+      if (widthHeld && smallHeight) {
+        H = nh;
+        resizeCanvas();
+        return;
+      }
       layout();
       resizeCanvas();
     });

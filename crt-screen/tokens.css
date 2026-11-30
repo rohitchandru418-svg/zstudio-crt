@@ -1,0 +1,85 @@
+/* ============================================================
+   Minsky — design system tokens
+   One scale, shared by the landing stage and the Marvin panel.
+   Sizes are fluid but never drop below a legible floor on phones.
+   ============================================================ */
+
+:root {
+  /* ----------------------------------------------------------
+     type scale
+     Micro labels stay >= 11px and lose most of their tracking so
+     uppercase mono text is readable on a phone, not a whisper.
+     ---------------------------------------------------------- */
+  --fs-micro: 11px;                                  /* tiny uppercase labels */
+  --fs-2xs: clamp(11.5px, 0.72rem + 0.10vw, 12.5px);
+  --fs-xs:  clamp(12.5px, 0.78rem + 0.14vw, 13.5px);
+  --fs-sm:  clamp(13.5px, 0.84rem + 0.20vw, 15px);
+  --fs-md:  clamp(15px,   0.94rem + 0.30vw, 17px);   /* body copy */
+  --fs-lg:  clamp(17px,   1.02rem + 0.60vw, 21px);
+  --fs-xl:  clamp(20px,   1.20rem + 1.00vw, 27px);
+  --fs-2xl: clamp(25px,   1.55rem + 2.00vw, 40px);
+  --fs-3xl: clamp(30px,   1.90rem + 3.40vw, 60px);
+
+  /* form controls must be >= 16px on touch or iOS Safari zooms on focus */
+  --fs-control: 12.5px;
+
+  /* ----------------------------------------------------------
+     tracking — uppercase mono reads badly when over-spaced
+     ---------------------------------------------------------- */
+  --track-tight: -0.02em;
+  --track-snug: 0.02em;
+  --track-wide: 0.08em;
+  --track-wider: 0.14em;
+
+  /* ----------------------------------------------------------
+     line height
+     ---------------------------------------------------------- */
+  --lh-tight: 1.12;
+  --lh-snug: 1.38;
+  --lh-body: 1.6;
+
+  /* ----------------------------------------------------------
+     spacing scale (4px base)
+     ---------------------------------------------------------- */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-7: 28px;
+  --sp-8: 32px;
+  --sp-10: 40px;
+  --sp-12: 48px;
+
+  /* ----------------------------------------------------------
+     radii
+     ---------------------------------------------------------- */
+  --rad-xs: 4px;
+  --rad-sm: 6px;
+  --rad-md: 10px;
+  --rad-lg: 16px;
+  --rad-pill: 999px;
+
+  /* ----------------------------------------------------------
+     contrast-safe text on ink (AA-ish for small sizes)
+     ---------------------------------------------------------- */
+  --text-1: #f0ebe2;
+  --text-2: rgb(234 229 219 / 0.80);
+  --text-3: rgb(234 229 219 / 0.58);
+
+  /* ----------------------------------------------------------
+     interaction
+     ---------------------------------------------------------- */
+  --tap: 44px;
+  --tap-sm: 36px;
+}
+
+@media (max-width: 760px) {
+  :root {
+    /* once we are on a phone the smallest labels get their own floor,
+       and every text input is 16px so focus never zooms the page */
+    --fs-micro: 11.5px;
+    --fs-control: 16px;
+  }
+}

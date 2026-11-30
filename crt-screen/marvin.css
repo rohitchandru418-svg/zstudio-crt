@@ -5,8 +5,8 @@
 
 .marvin-dock {
   position: fixed;
-  right: 24px;
-  bottom: 24px;
+  right: calc(24px + env(safe-area-inset-right));
+  bottom: calc(24px + env(safe-area-inset-bottom));
   z-index: 90;
   display: flex;
   flex-direction: row-reverse;
@@ -238,8 +238,28 @@
   pointer-events: none;
 }
 
+/* a standing label so the corner bot reads as tappable without a hover */
+.marvin__label {
+  display: none;
+  pointer-events: none;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 9px;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  color: #efe8dc;
+  opacity: .62;
+  white-space: nowrap;
+}
+@media (hover: none), (max-width: 760px) {
+  .marvin__label { display: block; }
+}
+
 @media (max-width: 760px) {
-  .marvin-dock { right: 16px; bottom: 16px; gap: 10px; }
+  .marvin-dock {
+    right: calc(14px + env(safe-area-inset-right));
+    bottom: calc(14px + env(safe-area-inset-bottom));
+    gap: 10px;
+  }
   .marvin { width: 72px; height: 72px; }
   .marvin__bubble { max-width: 180px; }
 }
