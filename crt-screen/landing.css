@@ -470,6 +470,62 @@ html.is-reading .hero {
 }
 
 /* ------------------------------------------------------------
+   phone composition — headline and prints share the screen
+   The single fixed stage cannot hold a centred headline and floating
+   prints at once on a phone: the prints end up behind the type and out
+   of reach. So the phone splits the stage. Portrait stacks a compact
+   headline band under the HUD, with the prints on a straight shelf in
+   the space below. Landscape puts the headline on the left and the
+   shelf on the right. Either way every print is upright, clear of the
+   type, and reachable. `data-layout` is set from layout() in landing.js.
+   ------------------------------------------------------------ */
+html[data-layout="stack"] .hero,
+html[data-layout="side"] .hero { text-align: center; }
+
+html[data-layout="stack"] .hero {
+  top: var(--hero-top, 120px);
+  transform: translateX(-50%);
+  width: min(92vw, 560px);
+}
+/* sizes track the shorter axis so a short phone frees vertical room for the
+   shelf instead of pushing the prints off the bottom */
+html[data-layout="stack"] .hero__title {
+  font-size: clamp(24px, min(8.4vw, 5.6vh), 38px);
+}
+html[data-layout="stack"] .hero__text {
+  font-size: clamp(11.5px, min(3.4vw, 2.05vh), 13px);
+  line-height: 1.5; margin: 8px auto 12px; max-width: 33ch;
+}
+html[data-layout="stack"] .hero__eyebrow { margin-bottom: 8px; }
+html[data-layout="stack"] .hero__note { margin-top: 10px; }
+html[data-layout="stack"] .cta { padding: 10px 18px; }
+html[data-layout="stack"] .brand { width: 72px; }
+/* the headline only fades away for the reading view; it must not also slide
+   off the fixed top anchor while it fades */
+html[data-layout="stack"].is-reading .hero {
+  transform: translateX(-50%) scale(.97);
+}
+
+html[data-layout="side"] .hero {
+  left: 26vw; top: var(--hero-top, 120px);
+  transform: translateX(-50%);
+  width: 46vw;
+  text-align: left;
+}
+html[data-layout="side"] .hero__title {
+  font-size: clamp(20px, min(4.4vw, 7.2vh), 30px);
+}
+html[data-layout="side"] .hero__text {
+  font-size: clamp(10.5px, min(2.4vw, 1.9vh), 12px);
+  line-height: 1.45; margin: 8px 0 12px; max-width: 40ch;
+}
+html[data-layout="side"] .hero__eyebrow { margin-bottom: 6px; }
+html[data-layout="side"] .cta { padding: 8px 16px; }
+/* a landscape phone has no height to spare for the closing tagline */
+html[data-layout="side"] .hero__note { display: none; }
+html[data-layout="side"] .brand { width: 66px; }
+
+/* ------------------------------------------------------------
    tube texture — phosphor pixel grid and a slow refresh band
    ------------------------------------------------------------ */
 .fx {

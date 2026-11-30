@@ -448,9 +448,90 @@
     return { left: c.hx - hw, right: c.hx + hw, top: c.hy - hh, bottom: c.hy + hh, cx: c.hx, cy: c.hy, hw: hw, hh: hh };
   }
 
+  /* the headline is a DOM layer above the canvas, so a print that settles
+     under it cannot be tapped. When a pushed-out print still overlaps the
+     hero, lift it fully above or below the type — whichever is closer and
+     stays on screen. */
+  function escapeHero(c) {
+    var b = aabb(c);
+    if (b.right <= heroRect.left || b.left >= heroRect.right ||
+        b.bottom <= heroRect.top || b.top >= heroRect.bottom) return;
+    var upY = heroRect.top - b.hh - 4;
+    var downY = heroRect.bottom + b.hh + 4;
+    var upOk = upY - b.hh >= safe.top;
+    var downOk = downY + b.hh <= safe.bottom;
+    if (upOk && (!downOk || Math.abs(upY - c.hy) <= Math.abs(downY - c.hy))) {
+      c.hy = upY;
+    } else if (downOk) {
+      c.hy = downY;
+    }
+  }
+
   function rectOf(el, grow) {
     var r = el.getBoundingClientRect();
     return { left: r.left - grow, top: r.top - grow, right: r.right + grow, bottom: r.bottom + grow };
+  }
+
+  var lastMode = '';
+
+  /* Phones and tablets cannot hold a centred headline and floating prints at
+     once: the prints end up behind the type and out of reach. So on those
+     sizes the stage splits into a headline band and a straight shelf of
+     prints. Portrait stacks them (headline on top, shelf below); landscape
+     sets the headline on the left and the shelf on the right. The shelf is a
+     real grid — upright, evenly spaced, every print reachable. Only the wide
+     desktop keeps the free-floating scatter. */
+
+  function gridBand(mode) {
+    var gap = Math.max(10, Math.min(W, H) * 0.03);
+    if (mode === 'side') {
+      return {
+        left: Math.round(W * 0.5) + gap, right: safe.right,
+        top: safe.top + gap, bottom: safe.bottom - gap, gap: gap
+      };
+    }
+    var dock = Math.min(72, H * 0.10);
+    return {
+      left: safe.left, right: safe.right,
+      top: Math.max(heroRect.bottom + gap * 1.5, safe.top),
+      bottom: safe.bottom - dock, gap: gap
+    };
+  }
+
+  /* pick the column count that lets the prints grow largest in the band */
+  function chooseCols(count, g) {
+    var best = { cols: 2, size: 0 };
+    for (var cols = 2; cols <= count; cols += 1) {
+      var rows = Math.ceil(count / cols);
+      var cellW = (g.right - g.left - g.gap * (cols - 1)) / cols;
+      var cellH = (g.bottom - g.top - g.gap * (rows - 1)) / rows;
+      if (cellW <= 0 || cellH <= 0) continue;
+      var size = Math.min(cellW, cellH / 1.25);
+      if (size > best.size) best = { cols: cols, size: size };
+    }
+    return best;
+  }
+
+  function placeGrid(count, mode) {
+    var g = gridBand(mode);
+    var cols = chooseCols(count, g).cols;
+    var cw = cards[0].w, ch = cards[0].h;
+    var rows = Math.ceil(count / cols);
+    var totalW = cols * cw + (cols - 1) * g.gap;
+    var totalH = rows * ch + (rows - 1) * g.gap;
+    var startX = g.left + Math.max(0, (g.right - g.left - totalW) / 2);
+    var startY = g.top + Math.max(0, (g.bottom - g.top - totalH) / 2);
+    cards.forEach(function (c, i) {
+      var col = i % cols, row = Math.floor(i / cols);
+      c.hrot = 0;
+      c.hx = startX + cw / 2 + col * (cw + g.gap);
+      c.hy = startY + ch / 2 + row * (ch + g.gap);
+      if (c.home) {
+        c.tx = c.hx; c.ty = c.hy; c.trot = 0;
+        c.rx = c.hx; c.ry = c.hy; c.restRot = 0;
+      }
+      if (!c.placed) { c.x = c.rx; c.y = c.ry; c.rot = 0; c.placed = true; }
+    });
   }
 
   function layout() {
@@ -466,18 +547,57 @@
       bottom: H - m.corner - pad
     };
 
-    var tier = W < 620 ? 'mobile' : W < 1024 ? 'tablet' : 'desktop';
-    var cw = tier === 'desktop' ? clamp(132, Math.min(W, H) * 0.148, 172)
-           : tier === 'tablet'  ? clamp(112, Math.min(W, H) * 0.165, 148)
-           : clamp(88, W * 0.245, 118);
+    var short = H < 560;
+    var landscape = W > H * 1.05;
+    var tier = (W < 620 || (short && W < 1024)) ? 'mobile'
+             : W < 1024 ? 'tablet' : 'desktop';
+    var mode = tier === 'desktop' ? 'desktop' : (landscape ? 'side' : 'stack');
+    var modeChanged = mode !== lastMode;
+    if (modeChanged) {
+      document.documentElement.setAttribute('data-layout', mode);
+      lastMode = mode;
+    }
+
+    /* on a stacked layout the headline sits below the HUD, not in the middle;
+       measure the HUD so the headline band starts clear of it */
+    if (mode !== 'desktop') {
+      var topRect = topEl.getBoundingClientRect();
+      document.documentElement.style.setProperty(
+        '--hero-top', Math.round(topRect.bottom + Math.max(14, H * 0.022)) + 'px');
+    }
+
+    /* measure the settled hero, not a mid-transition frame: on a mode change
+       the hero transform retargets and its rect lags by the .8s transition,
+       which would mis-seat the prints. Pin the target transform for the
+       measurement, then hand control back to CSS. */
+    if (modeChanged) {
+      heroEl.style.transition = 'none';
+      heroEl.style.transform =
+        mode === 'desktop' ? 'translate(-50%, -53%)' : 'translateX(-50%)';
+    }
+    var hRaw = heroEl.getBoundingClientRect();
+    heroRect = { left: hRaw.left - 14, top: hRaw.top - 14, right: hRaw.right + 14, bottom: hRaw.bottom + 14 };
+    var reserved = [
+      { left: hRaw.left - 28, top: hRaw.top - 28, right: hRaw.right + 28, bottom: hRaw.bottom + 28 },
+      rectOf(topEl, 16)
+    ];
+    if (modeChanged) { heroEl.style.transform = ''; heroEl.style.transition = ''; }
+
+    var count = tier === 'mobile' ? 4 : 7;
+    var cw;
+    if (mode === 'desktop') {
+      cw = clamp(132, Math.min(W, H) * 0.148, 172);
+    } else {
+      cw = clamp(58, chooseCols(count, gridBand(mode)).size, 148);
+    }
 
     document.documentElement.style.setProperty('--card-w', cw + 'px');
     document.documentElement.style.setProperty('--card-h', (cw * 1.25) + 'px');
 
-    var count = tier === 'mobile' ? 4 : 7;
     cardCount = count;
 
-    if (!cards.length || Math.abs(cards[0].w - cw) > 3 || cards.length !== count) {
+    var reshaped = !cards.length || Math.abs(cards[0].w - cw) > 3 || cards.length !== count;
+    if (reshaped) {
       var old = cards;
       makeCards(cw, count);
       buildIndex();
@@ -491,10 +611,15 @@
       });
     }
 
-    var reserved = [rectOf(heroEl, 28), rectOf(topEl, 16)];
-    heroRect = rectOf(heroEl, 14);
+    if (mode !== 'desktop') {
+      if (reshaped || modeChanged) {
+        cards.forEach(function (c) { c.home = true; c.placed = false; });
+      }
+      placeGrid(count, mode);
+      return;
+    }
 
-    var anchors = ANCHORS[tier];
+    var anchors = ANCHORS.desktop;
 
     cards.forEach(function (c, i) {
       var a = anchors[i % anchors.length];
@@ -525,6 +650,7 @@
       var bb = aabb(c);
       c.hx = clamp(c.hx, safe.left + bb.hw, safe.right - bb.hw);
       c.hy = clamp(c.hy, safe.top + bb.hh, safe.bottom - bb.hh);
+      escapeHero(c);
 
       if (c.home) {
         c.tx = c.hx; c.ty = c.hy; c.trot = c.hrot;
