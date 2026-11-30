@@ -41,7 +41,7 @@
     .boot, .boot__bar i, .boot__label { transition-duration: .01ms; }
   }
 </style>
-<link rel="stylesheet" href="landing.css?v=96">
+<link rel="stylesheet" href="landing.css?v=99">
 <link rel="stylesheet" href="marvin.css?v=11">
 </head>
 <body>
@@ -129,18 +129,11 @@
             <p class="hero__note">Agents think. Leads decide.</p>
           </section>
 
-          <div class="slot" id="slot">
-            <div class="slot__frame" aria-hidden="true"></div>
-            <p class="slot__label">Drop a card here</p>
-            <p class="slot__meta">01 &#8212; Inspect</p>
-          </div>
-
-          <section class="story" id="story" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="storyTitle">
-            <div class="story__scrim" data-story-close></div>
+          <section class="story" id="story" aria-hidden="true" aria-labelledby="storyTitle">
             <button class="story__close" type="button" data-story-close aria-label="Close the project">Close</button>
             <div class="story__panel">
               <div class="story__plate">
-                <canvas class="story__art" id="storyArt" width="720" height="880" aria-hidden="true"></canvas>
+                <canvas class="story__art" id="storyArt" width="720" height="900" aria-hidden="true"></canvas>
                 <span class="story__scan" aria-hidden="true"></span>
               </div>
               <div class="story__copy">
@@ -178,14 +171,7 @@
           <div class="fx__band"></div>
         </div>
 
-        <ul class="sr-only">
-          <li><a href="#">Halcyon</a> &#8212; 2026</li>
-          <li><a href="#">Meridian</a> &#8212; 2026</li>
-          <li><a href="#">Vellum</a> &#8212; 2025</li>
-          <li><a href="#">Quarry</a> &#8212; 2025</li>
-          <li><a href="#">Signal</a> &#8212; 2024</li>
-          <li><a href="#">Terrain</a> &#8212; 2024</li>
-        </ul>
+        <ul class="sr-only" id="shelfIndex" aria-label="Projects"></ul>
 
       </div>
     </div>
@@ -227,7 +213,7 @@
 
   <script src="crt-screen.js?v=12"></script>
   <script src="glow.js?v=17"></script>
-  <script src="landing.js?v=157"></script>
+  <script src="landing.js?v=159"></script>
   <script src="marvin.js?v=32" defer></script>
 </body>
 </html>

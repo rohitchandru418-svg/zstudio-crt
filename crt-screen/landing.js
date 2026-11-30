@@ -9,12 +9,12 @@
   var ctx      = canvas.getContext('2d');
   ctx.imageSmoothingQuality = 'low';
   var heroEl   = document.querySelector('.hero');
-  var slotEl   = document.getElementById('slot');
   var topEl    = document.querySelector('.hud__top');
   var soundBtn = document.getElementById('soundToggle');
   var menuEl   = document.getElementById('menu');
   var menuBtn  = document.getElementById('menuOpen');
   var ctaBtn   = document.getElementById('cta');
+  var indexEl  = document.getElementById('shelfIndex');
 
   /* the hero CTA is the shortest path to a conversation: open Marvin on the
      project-brief mission instead of leaving the visitor to find the bot */
@@ -68,7 +68,7 @@
      ------------------------------------------------------------ */
   var pageContext = {
     project: null, lastProject: null, kind: null, year: null,
-    about: false, blurb: null, slot: null
+    about: false, blurb: null
   };
   window.__minskyContext = pageContext;
 
@@ -390,7 +390,6 @@
   var cardCount = 7;
   var zTop = 20;
   var heroRect = null;
-  var slotRect = null;
   var safe = null;
   var W = 0, H = 0;
 
@@ -412,14 +411,14 @@
         pitch0: ((i % 4) - 1.5) * 0.018,
         hover: false, drag: false, home: true, flying: false, free: false,
         about: !!work.about,
-        grabX: 0, grabY: 0, latched: false,
+        grabX: 0, grabY: 0,
         rx: 0, ry: 0, restRot: 0,
         windMotion: createWindMotion(),
         windTiltX: 0, windTiltZ: 0, windLift: 0, windTwist: 0,
         z: i + 1, stackLift: 0, locked: false,
         settleLift: null, returnAt: 0, prevVy: 0,
         bendX: 0, bendXV: 0,
-        reveal: 1, placed: false, openOnArrive: false
+        reveal: 1, placed: false, hide: false, flyOut: null
       };
     });
     if (BIRTH_ENABLED) cards.forEach(function (c) { CardBirth.init(c); });
@@ -481,6 +480,7 @@
     if (!cards.length || Math.abs(cards[0].w - cw) > 3 || cards.length !== count) {
       var old = cards;
       makeCards(cw, count);
+      buildIndex();
       cards.forEach(function (c, i) {
         var o = old[i];
         if (o && o.placed) {
@@ -493,9 +493,6 @@
 
     var reserved = [rectOf(heroEl, 28), rectOf(topEl, 16)];
     heroRect = rectOf(heroEl, 14);
-    if (slotEl && getComputedStyle(slotEl).display !== 'none') {
-      reserved.push(rectOf(slotEl, 34));
-    }
 
     var anchors = ANCHORS[tier];
 
@@ -541,24 +538,6 @@
       }
     });
 
-    var frame = slotEl && slotEl.querySelector('.slot__frame');
-    slotRect = null;
-    if (frame && getComputedStyle(slotEl).display !== 'none') {
-      var fr = frame.getBoundingClientRect();
-      if (fr.width > 20) {
-        slotRect = {
-          cx: fr.left + fr.width / 2, cy: fr.top + fr.height / 2,
-          w: fr.width, h: fr.height,
-          left: fr.left, top: fr.top, right: fr.right, bottom: fr.bottom
-        };
-      }
-    }
-
-    cards.forEach(function (c) {
-      if (c.home) return;
-      if (!slotRect) { sendHome(c); return; }
-      c.tx = slotRect.cx; c.ty = slotRect.cy; c.trot = 0;
-    });
   }
 
   function resizeCanvas() {
@@ -577,14 +556,12 @@
   var active = null;
   var K = 90, D = 8.0;
   var KR = 105, DR = 13;
-  var SLOT_K = 170, SLOT_D = 16;
 
   /* polaroid interaction — mirrors the reference card behaviour:
      hover lifts and tilts toward the cursor; a grab holds a fixed
      tilt; a release carries momentum; the plate magnetises. */
   var HOVER_LIFT = 0.16, HOVER_TILT = 0.32;
   var HOLD_TILT_X = 0.36, HOLD_TILT_Z = -0.2;
-  var CAPTURE_RADIUS = 0.42, RELEASE_DISTANCE = 1.6, MAGNET_RESISTANCE = 0.08;
 
   /* ------------------------------------------------------------
      wind — the reference model: a gust sampled from the pointer's
@@ -604,8 +581,7 @@
     directionX: 0, directionY: 0, strokeId: 0, active: false
   };
   var windLastInput = performance.now();
-  var inspect = { active: false, phase: 'idle', card: null, t: 0, scanT: 0, exits: [], returnAt: 0, hold: false };
-  var wellHint = { found: false, count: 0, last: -1e9 };
+  var stage = { open: false, card: null, origin: null };
   var lastBreeze = -1e9;
 
   function createWindSample(strokeId) {
@@ -751,7 +727,7 @@
     var hw = c.w / 2, hh = c.h / 2;
     x = clamp(x, safe.left + hw, safe.right - hw);
     y = clamp(y, safe.top + hh, safe.bottom - hh);
-    [slotRect, heroRect].forEach(function (r) {
+    [heroRect].forEach(function (r) {
       if (!r) return;
       var ox = Math.min(x + hw, r.right) - Math.max(x - hw, r.left);
       var oy = Math.min(y + hh, r.bottom) - Math.max(y - hh, r.top);
@@ -767,7 +743,7 @@
   }
 
   function windBlocked() {
-    return reduceMotion.matches || storyOpen || inspect.active || document.hidden;
+    return reduceMotion.matches || storyOpen || stage.open || document.hidden;
   }
 
   function resetWind() {
@@ -885,6 +861,7 @@
   function pick(px, py) {
     var order = cards.slice().sort(function (a, b) { return (b.z || 0) - (a.z || 0); });
     for (var i = 0; i < order.length; i += 1) {
+      if (order[i].hide) continue;
       if (hit(order[i], px, py)) return order[i];
     }
     return null;
@@ -909,11 +886,21 @@
 
   function heroFade(c) { return clearFade(c, heroRect, 1.6); }
 
-  /* the slot is a reader plate: a print passing over it dissolves rather than
-     landing on top of whatever is already sitting there */
-  function slotFade(c) {
-    if (!slotRect) return 1;
-    return clearFade(c, { left: slotRect.left - 10, right: slotRect.right + 10, top: slotRect.top - 10, bottom: slotRect.bottom + 10 }, 1.4);
+  function buildIndex() {
+    if (!indexEl) return;
+    indexEl.textContent = '';
+    cards.forEach(function (c) {
+      var work = WORKS[c.i];
+      if (!work) return;
+      var li = document.createElement('li');
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = work.title + ' \u2014 ' + work.year + '. ' +
+        (work.about ? 'About the studio.' : 'Read the project.');
+      btn.addEventListener('click', function () { openStage(c); });
+      li.appendChild(btn);
+      indexEl.appendChild(li);
+    });
   }
 
   function sendHome(c) {
@@ -922,124 +909,125 @@
     c.liftV = 0;
     c.home = true;
     c.flying = false;
-    c.latched = false;
     c.free = false;
+    c.hide = false;
+    c.flyOut = null;
     c.rx = c.hx; c.ry = c.hy;
     c.restRot = c.hrot;
     c.tx = c.hx; c.ty = c.hy; c.trot = c.hrot;
-    c.liftV = 0;
     c.reveal = 1;
     CardBirth.resume(c);
-    if (!cards.some(function (o) { return !o.home; })) slotEl.classList.remove('is-filled');
-  }
-
-  function place(c) {
-    if (!slotRect) return;
-    cards.forEach(function (o) { if (o !== c && !o.home) sendHome(o); });
-    if (c.home) c.reveal = 0;
-    c.home = false;
-    c.drag = false;
-    c.latched = false;
-    c.free = true;
-    c.tx = slotRect.cx; c.ty = slotRect.cy; c.trot = 0;
-    c.vx *= 0.3; c.vy *= 0.3; c.vrot = 0;
-    c.flying = true;
-    bringToFront(c);
-    c.settleLift = { from: c.lift, to: 0, t: 0, dur: 0.4 };
-    c.liftV = 0;
-    wellHint.found = true;
-    slotEl.classList.remove('is-armed');
-    slotEl.classList.add('is-filled');
-    pageContext.slot = WORKS[c.i] ? WORKS[c.i].title : null;
-    CardBirth.freeze(c);
-    Sound.seat();
   }
 
   /* ------------------------------------------------------------
-     inspect — the well is a reader. A card dropped into it seats,
-     the other prints shuffle to the side, a scan line develops the
-     print, and the story opens. Closing the story sends it home.
+     reading — a click lifts one print out of the field.
+     The rest of the shelf clears off the glass, the headline steps
+     back, and the print travels to the left of the stage to be read.
      ------------------------------------------------------------ */
-  function beginInspect(c) {
-    if (!c || inspect.active) return;
-    inspect.active = true;
-    inspect.hold = false;
-    inspect.card = c;
-    inspect.t = 0;
-    inspect.scanT = 0;
-    inspect.exits = [];
-    c.locked = true;
-    c.home = false;
-    c.flying = false;
+  function flyOut(c, delay) {
+    var dx = c.x - W / 2, dy = c.y - H / 2;
+    var len = Math.hypot(dx, dy) || 1;
+    var reach = Math.hypot(W, H) * 0.9;
+    c.flyOut = {
+      at: performance.now() + delay,
+      dur: 620,
+      hideAtEnd: true,
+      fromX: c.x, fromY: c.y, fromRot: c.rot,
+      toX: W / 2 + (dx / len) * reach,
+      toY: H / 2 + (dy / len) * reach,
+      toRot: c.rot + (dx >= 0 ? 0.55 : -0.55)
+    };
+    c.drag = false;
+    c.locked = false;
+    c.breeze = null;
+    c.settleLift = null;
+  }
+
+  function flyBack(c, delay) {
+    c.flyOut = {
+      at: performance.now() + delay,
+      dur: 760,
+      hideAtEnd: false,
+      fromX: c.x, fromY: c.y, fromRot: c.rot,
+      toX: c.hx, toY: c.hy, toRot: c.hrot
+    };
+    c.hide = false;
+    c.drag = false;
+    c.locked = false;
+  }
+
+  function openStage(c) {
+    if (!c || stage.open) return;
+
+    /* where the print is right now: the plate starts exactly there */
+    var origin = {
+      x: c.x + (c.ax || 0),
+      y: c.y + (c.ay || 0) - (c.stackLift || 0),
+      w: c.w, h: c.h,
+      rot: c.rot + (c.asway || 0) + (c.windTwist || 0) - (c.windTiltZ || 0) * 0.10
+    };
+
+    stage.open = true;
+    stage.card = c;
+    stage.origin = origin;
+    storyOpen = true;
+
+    /* the DOM plate takes over from the canvas print on this frame */
+    c.hide = true;
+    c.flyOut = null;
+    c.breeze = null;
+    c.drag = false;
+    c.free = false;
+    c.home = true;
+    c.lift = 0; c.liftV = 0;
+    c.vx = 0; c.vy = 0; c.vrot = 0;
+    c.x = c.hx; c.y = c.hy; c.rot = c.hrot;
+    c.rx = c.hx; c.ry = c.hy; c.restRot = c.hrot;
     CardBirth.freeze(c);
-    c.rx = c.tx;
-    c.ry = c.ty;
-    c.restRot = 0;
-    c.settleLift = { from: c.lift, to: 0, t: 0, dur: 0.4 };
-    c.liftV = 0;
-    bringToFront(c);
 
-    var exitX = safe.left + c.w / 2 + 10;
-    var exitTop = safe.top;
-    var exitBottom = slotRect ? Math.max(exitTop + c.h, slotRect.top - 18) : safe.bottom;
-    var others = cards.filter(function (o) { return o !== c && o.home; });
-    others.sort(function (a, b) { return a.y - b.y; });
-    others.forEach(function (o, i) {
-      inspect.exits.push({ card: o, rx: o.rx, ry: o.ry, restRot: o.restRot });
-      o.locked = true;
-      o.exitTarget = {
-        x: exitX,
-        y: clamp(exitTop + o.h / 2 + (i + 0.5) * (exitBottom - exitTop) / others.length,
-                 safe.top + o.h / 2, exitBottom - o.h / 2),
-        rot: o.rot
-      };
-      o.exitAt = performance.now() + i * 70;
+    var n = 0;
+    cards.forEach(function (o) {
+      if (o === c) return;
+      flyOut(o, n * 55);
+      n += 1;
     });
-    if (others.length) Sound.shuffle();
+    if (n) Sound.shuffle();
 
-    if (reduceMotion.matches) {
-      inspect.phase = 'open';
-      Story.open(c);
-    } else {
-      inspect.phase = 'scan';
-      Sound.scan();
-    }
+    document.documentElement.classList.add('is-reading');
+    Story.open(c, origin);
+    Sound.story();
+    kick();
   }
 
-  function endInspect() {
-    if (!inspect.active) return;
-    var c = inspect.card;
-    pageContext.slot = null;
+  /* the plate has landed back on the shelf: the canvas print takes over */
+  function closeStage() {
+    if (!stage.open) return;
+    var c = stage.card;
+    stage.open = false;
+    stage.origin = null;
+    stage.card = null;
+    storyOpen = false;
+    document.documentElement.classList.remove('is-reading');
+
+    var n = 0;
+    cards.forEach(function (o) {
+      if (o === c) return;
+      if (!o.flyOut && !o.hide) return;
+      flyBack(o, n * 45);
+      n += 1;
+    });
+
     if (c) {
-      c.locked = true;
-      sendHome(c);
+      c.hide = false;
+      c.flyOut = null;
+      c.x = c.hx; c.y = c.hy; c.rot = c.hrot;
+      c.rx = c.hx; c.ry = c.hy; c.restRot = c.hrot;
+      c.vx = 0; c.vy = 0; c.vrot = 0;
+      c.lift = 0.8; c.liftV = 0;
+      c.settleLift = { from: 0.8, to: 0, t: 0, dur: 0.5 };
+      CardBirth.resume(c);
     }
-    inspect.exits.forEach(function (e, i) {
-      e.card.exitTarget = { x: e.rx, y: e.ry, rot: e.restRot };
-      e.card.exitAt = performance.now() + i * 70;
-    });
-    inspect.phase = 'return';
-    inspect.t = 0;
-    inspect.returnAt = performance.now() + 900;
-  }
-
-  function stepInspect(dt, now) {
-    if (!inspect.active) return;
-    inspect.t += dt;
-    if (inspect.phase === 'scan' && !inspect.hold) {
-      inspect.scanT += dt;
-      if (inspect.scanT >= 1.15) {
-        inspect.phase = 'open';
-        Story.open(inspect.card);
-      }
-    } else if (inspect.phase === 'return' && now >= inspect.returnAt) {
-      cards.forEach(function (c) { c.locked = false; });
-      inspect.active = false;
-      inspect.phase = 'idle';
-      inspect.card = null;
-      inspect.exits = [];
-      kick();
-    }
+    kick();
   }
 
   var downX = 0, downY = 0, moved = false, down = false;
@@ -1062,10 +1050,7 @@
     }
 
     if (down) {
-      if (!moved && Math.abs(nx - downX) + Math.abs(ny - downY) > 5) {
-        moved = true;
-        if (active && !active.about) slotEl.classList.add('is-armed');
-      }
+      if (!moved && Math.abs(nx - downX) + Math.abs(ny - downY) > 5) moved = true;
       kick();
       return;
     }
@@ -1077,7 +1062,7 @@
         var cl = cardLocal(c, nx, ny);
         CardBirth.hover(c, cl.x, cl.y);
       }
-      if (c && !down && !inspect.active && !storyOpen && e.pointerType !== 'touch' && now - lastTick > 45) {
+      if (c && !down && !stage.open && !storyOpen && e.pointerType !== 'touch' && now - lastTick > 45) {
         lastTick = now;
         Sound.tick();
       }
@@ -1100,18 +1085,10 @@
     active = c;
     downX = e.clientX; downY = e.clientY;
     moved = false;
-    if (!c.home) {
-      /* a print in the plate can be lifted back onto the floor */
-      c.home = true;
-      c.flying = false;
-      c.rx = c.x; c.ry = c.y;
-      c.restRot = c.rot;
-      c.openOnArrive = false;
-      if (!cards.some(function (o) { return !o.home; })) slotEl.classList.remove('is-filled');
-    }
     c.drag = true;
     c.free = true;
-    c.latched = false;
+    c.flyOut = null;
+    c.hide = false;
     bringToFront(c);
     c.grabX = c.x - e.clientX;
     c.grabY = c.y - e.clientY;
@@ -1130,7 +1107,6 @@
     down = false;
     var c = active;
     active = null;
-    slotEl.classList.remove('is-armed');
     canvas.style.cursor = 'default';
     if (canvas.hasPointerCapture && e && canvas.hasPointerCapture(e.pointerId)) {
       canvas.releasePointerCapture(e.pointerId);
@@ -1139,19 +1115,9 @@
 
     c.drag = false;
 
+    /* a click, not a drag: read the print */
     if (!moved) {
-      if (c.about) Story.open(c);
-      else { place(c); c.openOnArrive = true; }
-      kick();
-      return;
-    }
-
-    /* the magnet took hold: let go and it docks, then opens */
-    if (c.latched && !c.about) {
-      place(c);
-      c.openOnArrive = true;
-      c.latched = false;
-      kick();
+      openStage(c);
       return;
     }
 
@@ -1164,7 +1130,6 @@
     c.ry = clamp(c.y + c.vy * 0.14, safe.top + c.h / 2, safe.bottom - c.h / 2);
     c.restRot = c.rot + clamp(c.vrot * 0.05, -0.08, 0.08);
     c.vrot = clamp(c.vrot, -5, 5);
-    c.latched = false;
     c.settleLift = { from: c.lift, to: 0, t: 0, dur: 0.4 };
     c.liftV = 0;
     c.free = true;
@@ -1204,9 +1169,7 @@
 
   function simulate(dt, now) {
     frameNow = now;
-    stepInspect(dt, now);
     stepBreeze(dt, now);
-    stepWellHint(now);
     var decay = Math.exp(-11 * dt);
     pointer.vx *= decay;
     pointer.vy *= decay;
@@ -1216,6 +1179,22 @@
     stepWind(dt, now);
 
     cards.forEach(function (c) {
+      if (c.flyOut) {
+        var fo = c.flyOut;
+        var fu = clamp((now - fo.at) / fo.dur, 0, 1);
+        var fe = 1 - Math.pow(1 - fu, 3);
+        c.x = fo.fromX + (fo.toX - fo.fromX) * fe;
+        c.y = fo.fromY + (fo.toY - fo.fromY) * fe;
+        c.rot = fo.fromRot + (fo.toRot - fo.fromRot) * fe;
+        c.vx = 0; c.vy = 0; c.vrot = 0;
+        if (fu >= 1) {
+          c.rx = fo.toX; c.ry = fo.toY; c.restRot = fo.toRot;
+          if (fo.hideAtEnd) c.hide = true;
+          c.flyOut = null;
+        }
+        return;
+      }
+
       if (c.breeze) {
         var b = c.breeze;
         b.t += dt;
@@ -1239,48 +1218,11 @@
         }
       }
 
-      if (c.exitTarget && now >= c.exitAt) {
-        c.rx = c.exitTarget.x;
-        c.ry = c.exitTarget.y;
-        c.restRot = c.exitTarget.rot;
-        c.exitTarget = null;
-      }
-
-      if (!c.home) {
-        /* in the slot, or flying to it */
-        c.vx += (c.tx - c.x) * SLOT_K * dt;
-        c.vy += (c.ty - c.y) * SLOT_K * dt;
-        c.vx *= Math.exp(-SLOT_D * dt);
-        c.vy *= Math.exp(-SLOT_D * dt);
-        c.x += c.vx * dt;
-        c.y += c.vy * dt;
-        if (Math.abs(c.tx - c.x) < 1.2 && Math.abs(c.ty - c.y) < 1.2 &&
-            Math.abs(c.vx) < 14 && Math.abs(c.vy) < 14) {
-          c.x = c.tx; c.y = c.ty; c.vx = 0; c.vy = 0;
-        }
-      } else if (c.drag) {
+      if (c.drag) {
         /* held by the cursor: it follows with a little weight, so the hand
            leads the paper rather than the paper snapping to the hand */
         var tx = pointer.x + c.grabX;
         var ty = pointer.y + c.grabY;
-
-        /* magnetic plate: near the drop zone the print sticks, with a
-           rubber-band so the hand can still pull it back out */
-        if (slotRect && !c.about) {
-          var scx = slotRect.cx, scy = slotRect.cy;
-          var sw = Math.max(1, slotRect.right - slotRect.left);
-          var sh = Math.max(1, slotRect.bottom - slotRect.top);
-          var dxn = (tx - scx) / (sw * CAPTURE_RADIUS);
-          var dyn = (ty - scy) / (sh * CAPTURE_RADIUS);
-          var dist = Math.hypot(dxn, dyn);
-          if (c.latched ? dist <= RELEASE_DISTANCE : dist <= 1) {
-            c.latched = true;
-            tx = scx + (tx - scx) * MAGNET_RESISTANCE;
-            ty = scy + (ty - scy) * MAGNET_RESISTANCE;
-          } else {
-            c.latched = false;
-          }
-        }
 
         var f = 1 - Math.exp(-17 * dt);
         var nx = c.x + (tx - c.x) * f;
@@ -1300,11 +1242,8 @@
         c.x += c.vx * dt;
         c.y += c.vy * dt;
 
-        /* never let a sheet slide under the bezel; the inspect exit stack is
-           clamped to the safe area so its spring cannot overshoot off-screen */
-        var lockEdge = c.locked && inspect.active;
-        c.x = clamp(c.x, lockEdge ? safe.left + c.w / 2 : -c.w * 0.35,
-                         lockEdge ? safe.right - c.w / 2 : W + c.w * 0.35);
+        /* never let a sheet slide under the bezel */
+        c.x = clamp(c.x, safe.left + c.w / 2, safe.right - c.w / 2);
         c.y = clamp(c.y, safe.top + c.h * 0.5, safe.bottom - c.h * 0.5);
 
         if (Math.abs(c.rx - c.x) < 1.2 && Math.abs(c.ry - c.y) < 1.2 &&
@@ -1314,12 +1253,6 @@
       }
 
       if (c.reveal < 1) c.reveal = Math.min(1, c.reveal + dt / 0.9);
-
-      if (c.openOnArrive && !c.home && c.reveal >= 1 &&
-          Math.abs(c.x - c.tx) < 2.5 && Math.abs(c.y - c.ty) < 2.5) {
-        c.openOnArrive = false;
-        beginInspect(c);
-      }
 
       /* rotation: the hand tips a held sheet, the floor settles a dropped one */
       var rotTarget = c.drag ? c.restRot + clamp(c.vx * 0.00018, -0.12, 0.12)
@@ -1434,7 +1367,7 @@
      returning breeze + well hint — the page tidies itself
      ------------------------------------------------------------ */
   function stepBreeze(dt, now) {
-    if (reduceMotion.matches || storyOpen || inspect.active || down || document.hidden) return;
+    if (reduceMotion.matches || storyOpen || stage.open || down || document.hidden) return;
     if (now - windLastInput < 5000) return;
     if (now - lastBreeze < 18000) return;
     lastBreeze = now;
@@ -1445,12 +1378,11 @@
       var r = cardRectOf(c);
       var edge = Math.min(c.x - safe.left, safe.right - c.x, c.y - safe.top, safe.bottom - c.y);
       var hidden = false;
-      [heroRect, slotRect].forEach(function (q) {
-        if (!q) return;
-        var ox = Math.min(r.right, q.right) - Math.max(r.left, q.left);
-        var oy = Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top);
-        if (ox > 2 && oy > 2) hidden = true;
-      });
+      if (heroRect) {
+        var hx = Math.min(r.right, heroRect.right) - Math.max(r.left, heroRect.left);
+        var hy = Math.min(r.bottom, heroRect.bottom) - Math.max(r.top, heroRect.top);
+        if (hx > 2 && hy > 2) hidden = true;
+      }
       if (edge < c.w * 0.8 || hidden) selected.push(c);
     });
     if (!selected.length) return;
@@ -1466,14 +1398,13 @@
         var ty = safe.top + c.h / 2 + Math.random() * (safe.bottom - safe.top - c.h);
         var rr = { left: tx - c.w / 2, right: tx + c.w / 2, top: ty - c.h / 2, bottom: ty + c.h / 2 };
         var ok = true;
-        [heroRect, slotRect].forEach(function (q) {
-          if (!q) return;
-          var ox = Math.min(rr.right, q.right) - Math.max(rr.left, q.left);
-          var oy = Math.min(rr.bottom, q.bottom) - Math.max(rr.top, q.top);
-          if (ox > -4 && oy > -4) ok = false;
-        });
+        if (heroRect) {
+          var hx = Math.min(rr.right, heroRect.right) - Math.max(rr.left, heroRect.left);
+          var hy = Math.min(rr.bottom, heroRect.bottom) - Math.max(rr.top, heroRect.top);
+          if (hx > -4 && hy > -4) ok = false;
+        }
         cards.forEach(function (o) {
-          if (o === c || !o.home) return;
+          if (o === c || o.hide) return;
           var oq = cardRectOf(o);
           var ox = Math.min(rr.right, oq.right) - Math.max(rr.left, oq.left);
           var oy = Math.min(rr.bottom, oq.bottom) - Math.max(rr.top, oq.top);
@@ -1494,50 +1425,6 @@
     });
 
     if (launched) Sound.breeze();
-  }
-
-  function stepWellHint(now) {
-    if (wellHint.found || wellHint.count >= 2) return;
-    if (reduceMotion.matches || storyOpen || inspect.active || down || document.hidden) return;
-    if (!slotRect) return;
-    if (now - windLastInput < 6000) return;
-    if (now - wellHint.last < 16000) return;
-    wellHint.last = now;
-
-    var best = null, bestD = Infinity;
-    var keepClear = {
-      left: slotRect.left - 18, right: slotRect.right + 18,
-      top: slotRect.top - 18, bottom: slotRect.bottom + 18
-    };
-    cards.forEach(function (c) {
-      if (!c.home || c.drag || c.locked || c.breeze || c.settleLift) return;
-      var r = cardRectOf(c);
-      var blocked = false;
-      [heroRect, keepClear].forEach(function (q) {
-        if (!q) return;
-        var ox = Math.min(r.right, q.right) - Math.max(r.left, q.left);
-        var oy = Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top);
-        if (ox > 0 && oy > 0) blocked = true;
-      });
-      if (blocked) return;
-      var d = Math.hypot(c.rx - slotRect.cx, c.ry - slotRect.cy);
-      if (d < bestD) { bestD = d; best = c; }
-    });
-    if (!best || bestD < 30) return;
-
-    var dx = slotRect.cx - best.rx, dy = slotRect.cy - best.ry;
-    var dist = Math.hypot(dx, dy) || 1;
-    var travel = Math.min(dist * 0.3, best.w * 0.6);
-    best.breeze = {
-      fromX: best.rx, fromY: best.ry,
-      toX: best.rx + dx / dist * travel,
-      toY: best.ry + dy / dist * travel,
-      t: 0, dur: 1.4, delay: 0, curve: 0
-    };
-    wellHint.count += 1;
-    slotEl.classList.add('is-hinting');
-    setTimeout(function () { slotEl.classList.remove('is-hinting'); }, 1800);
-    Sound.hover();
   }
 
   /* ------------------------------------------------------------
@@ -1809,8 +1696,9 @@
   }
 
   function drawCard(c) {
+    if (c.hide) return;
     var lifted = c.drag || c.lift > 0.18 || c.windLift > 0.12;
-    var fade = c.home && !c.free && !lifted ? Math.min(edgeFade(c), heroFade(c), slotFade(c)) : 1;
+    var fade = c.home && !c.free && !lifted ? Math.min(edgeFade(c), heroFade(c)) : 1;
     /* a home print stays readable even when it overlaps the headline */
     if (fade < 1) fade = Math.max(fade, 0.26);
     if (fade < 1) ctx.globalAlpha = fade;
@@ -1865,7 +1753,7 @@
         ctx.fillRect(cx - c.w, cy - c.h, c.w * 2, c.h * 2);
       }
 
-      /* reveal — a scan line develops the print as it lands in the slot */
+      /* reveal — a scan line develops the print as it lands */
       if (revealing) {
         var bandY = cy - c.h / 2 + c.reveal * c.h;
         ctx.fillStyle = 'rgba(6,5,4,0.84)';
@@ -2521,30 +2409,6 @@
     });
 
     for (var i = 0; i < order.length; i += 1) drawCard(order[i]);
-    if (inspect.active && inspect.phase === 'scan' && inspect.card) drawScan(inspect.card, inspect.scanT);
-  }
-
-  function drawScan(c, t) {
-    var p = t < 0.52 ? t / 0.52 : 1 - clamp((t - 0.52) / 0.52, 0, 1);
-    var cx = c.x + (c.ax || 0);
-    var cy = c.y + (c.ay || 0) - (c.stackLift || 0);
-    var top = cy - c.h / 2, left = cx - c.w / 2;
-    var lineY = top + p * c.h;
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(left, top, c.w, c.h);
-    ctx.clip();
-    ctx.fillStyle = 'rgba(6,5,4,0.42)';
-    ctx.fillRect(left, top, c.w, Math.max(0, lineY - top));
-    var g = ctx.createLinearGradient(0, lineY - 10, 0, lineY + 10);
-    g.addColorStop(0, 'rgba(0,212,107,0)');
-    g.addColorStop(0.45, 'rgba(0,212,107,0.20)');
-    g.addColorStop(0.5, 'rgba(0,212,107,0.95)');
-    g.addColorStop(0.55, 'rgba(0,212,107,0.20)');
-    g.addColorStop(1, 'rgba(0,212,107,0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(left, lineY - 10, c.w, 20);
-    ctx.restore();
   }
 
   /* ------------------------------------------------------------
@@ -2799,25 +2663,6 @@
       o.start(t); o.stop(t + 0.15);
     }
 
-    function seat() {
-      if (!built || !enabled) return;
-      var t = ac.currentTime;
-      var src = ac.createBufferSource();
-      src.buffer = noise(0.1);
-      var bp = ac.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.value = 1800;
-      bp.Q.value = 1.6;
-      var g = ac.createGain();
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(0.16, t + 0.006);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
-      src.connect(bp); bp.connect(g); g.connect(sfx);
-      src.start(t); src.stop(t + 0.12);
-      blip(523, 0.07, 'triangle', 0.08);
-      blip(784, 0.12, 'sine', 0.055, t + 0.055);
-    }
-
     function story() {
       if (!built || !enabled) return;
       var t = ac.currentTime;
@@ -2954,27 +2799,9 @@
       tick: tick,
       pickup: pickup,
       drop: drop,
-      seat: seat,
       story: story,
       close: close,
       shuffle: shuffle,
-      scan: function () {
-        if (!built || !enabled) return;
-        var t = ac.currentTime;
-        var src = ac.createBufferSource();
-        src.buffer = noise(0.8);
-        var bp = ac.createBiquadFilter();
-        bp.type = 'bandpass';
-        bp.Q.value = 2.1;
-        bp.frequency.setValueAtTime(420, t);
-        bp.frequency.exponentialRampToValueAtTime(3800, t + 0.55);
-        var g = ac.createGain();
-        g.gain.setValueAtTime(0.0001, t);
-        g.gain.exponentialRampToValueAtTime(0.09, t + 0.08);
-        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.95);
-        src.connect(bp); bp.connect(g); g.connect(sfx);
-        src.start(t); src.stop(t + 1);
-      },
       breeze: function () {
         if (!built || !enabled) return;
         var t = ac.currentTime;
@@ -3015,59 +2842,106 @@
     var bodyEl = document.getElementById('storyBody');
     var eyebrowEl = document.getElementById('storyEyebrow');
     var closeBtn = root && root.querySelector('.story__close');
+    var plateHost = root && root.querySelector('.story__plate');
     var artHost = document.getElementById('storyArt');
     var lastFocus = null;
+    var closing = 0;
 
-    function open(card) {
+    /* the plate is the same print, redrawn at reading size */
+    function plateFor(work, index) {
+      var plate = buildCard(work, index, 720, 900);
+      plate.className = 'story__art';
+      plate.setAttribute('aria-hidden', 'true');
+      if (artHost && artHost.parentNode) artHost.parentNode.replaceChild(plate, artHost);
+      else if (plateHost) plateHost.prepend(plate);
+      artHost = plate;
+      return plate;
+    }
+
+    /* FLIP: put the plate where the print was, then let it travel */
+    function flipTo(plate, from, to, ease) {
+      var s = to.width > 0 ? from.w / to.width : 1;
+      var dx = from.x - (to.left + to.width / 2);
+      var dy = from.y - (to.top + to.height / 2);
+      return 'translate(' + dx.toFixed(2) + 'px,' + dy.toFixed(2) + 'px) ' +
+             'scale(' + s.toFixed(4) + ') rotate(' + (from.rot || 0).toFixed(3) + 'rad)';
+    }
+
+    function open(card, origin) {
       if (!root || !card) return;
       var work = WORKS[card.i];
       if (!work) return;
+
+      clearTimeout(closing);
+      root.classList.remove('is-closing');
 
       titleEl.textContent = work.title;
       metaEl.textContent = work.kind + '  \u00b7  ' + work.year;
       bodyEl.textContent = work.blurb;
       if (eyebrowEl) eyebrowEl.textContent = work.about ? 'About' : 'Selected work';
 
-      /* rebuilt at plate size rather than upscaled, so it stays crisp */
-      var plate = buildCard(work, card.i, 720, 880);
-      plate.className = 'story__art';
-      plate.setAttribute('aria-hidden', 'true');
-      if (artHost && artHost.parentNode) {
-        artHost.parentNode.replaceChild(plate, artHost);
-      } else {
-        var plateHost = root.querySelector('.story__plate') || root.querySelector('.story__panel');
-        plateHost.prepend(plate);
-      }
-      artHost = plate;
+      var plate = plateFor(work, card.i);
+      plate.style.transition = 'none';
+      plate.style.transform = 'none';
 
       lastFocus = document.activeElement;
-      storyOpen = true;
       pageContext.project = work.title;
       pageContext.kind = work.kind;
       pageContext.year = work.year;
       pageContext.about = !!work.about;
       pageContext.blurb = work.blurb;
       pageContext.lastProject = work.title;
+
       root.setAttribute('aria-hidden', 'false');
-      /* let the closed (undeveloped) styles land before opening, so the
-         plate actually transitions instead of snapping in fully formed */
-      void root.offsetWidth;
       root.classList.add('is-open');
-      if (closeBtn) closeBtn.focus();
-      Sound.story();
+      if (closeBtn) closeBtn.focus({ preventScroll: true });
+
+      if (reduceMotion.matches) {
+        plate.style.transition = '';
+        return;
+      }
+      /* measure the settled plate, then start it over the print it replaces */
+      var to = plate.getBoundingClientRect();
+      plate.style.transform = flipTo(plate, origin, to);
+      void plate.offsetWidth;
+      plate.style.transition = 'transform .78s cubic-bezier(.16, 1, .3, 1)';
+      plate.style.transform = 'none';
     }
 
     function close() {
       if (!root || !storyOpen) return;
       storyOpen = false;
       pageContext.project = null;
-      /* keep the last brief so "tell me about <project>" still works
-         from the landing after the card is closed */
-      root.classList.remove('is-open');
-      root.setAttribute('aria-hidden', 'true');
       Sound.close();
+
+      var card = stage.card;
+      var plate = artHost;
+      var home = card
+        ? { x: card.hx, y: card.hy, w: card.w, h: card.h, rot: card.hrot }
+        : null;
+
+      root.classList.add('is-closing');
       if (lastFocus && lastFocus.focus) lastFocus.focus();
-      if (inspect.active) endInspect();
+
+      if (plate && home && !reduceMotion.matches) {
+        var to = plate.getBoundingClientRect();
+        plate.style.transition = 'transform .62s cubic-bezier(.4, 0, .2, 1)';
+        plate.style.transform = flipTo(plate, home, to);
+        closing = setTimeout(function () {
+          root.classList.remove('is-open');
+          root.classList.remove('is-closing');
+          root.setAttribute('aria-hidden', 'true');
+          plate.style.transition = '';
+          plate.style.transform = 'none';
+          closeStage();
+        }, 640);
+        return;
+      }
+
+      root.classList.remove('is-open');
+      root.classList.remove('is-closing');
+      root.setAttribute('aria-hidden', 'true');
+      closeStage();
     }
 
     if (root) {
@@ -3076,7 +2950,12 @@
         copyKids[k].style.setProperty('--i', k);
       }
       root.addEventListener('click', function (e) {
-        if (e.target.closest && e.target.closest('[data-story-close]')) close();
+        if (e.target.closest && e.target.closest('[data-story-close]')) {
+          e.preventDefault();
+          close();
+        } else if (e.target === root) {
+          close();
+        }
       });
       document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape' || e.key === 'Esc') close();
@@ -3178,18 +3057,19 @@
             wlift: c.windLift, twist: c.windTwist, bend: c.bend, ay: c.ay,
             bendX: c.bendX, stack: c.stackLift, locked: c.locked, z: c.z,
             breeze: !!c.breeze, settle: !!c.settleLift,
-            fade: (c.home && !c.free) ? Math.min(edgeFade(c), heroFade(c), slotFade(c)) : 1
+            hide: c.hide,
+            fade: (c.home && !c.free) ? Math.min(edgeFade(c), heroFade(c)) : 1
           };
         });
       },
-      place: place,
       sendHome: sendHome,
+      read: function (i) { var c = cards[i]; if (c) openStage(c); },
       rects: function () {
-        return { W: W, H: H, safe: safe, hero: heroRect, slot: slotRect };
+        return { W: W, H: H, safe: safe, hero: heroRect };
       },
       fades: function () {
         return cards.map(function (c) {
-          return { i: c.i, edge: edgeFade(c), hero: heroFade(c), slot: slotFade(c) };
+          return { i: c.i, edge: edgeFade(c), hero: heroFade(c) };
         });
       },
       births: function () {
@@ -3213,25 +3093,19 @@
           title: (document.getElementById('storyTitle') || {}).textContent || ''
         };
       },
-      inspect: function () {
+      reading: function () {
         return {
-          active: inspect.active, phase: inspect.phase,
-          card: inspect.card ? inspect.card.i : -1, scanT: inspect.scanT
+          open: stage.open,
+          card: stage.card ? stage.card.i : -1,
+          plate: (function () {
+            var p = document.querySelector('.story__plate');
+            if (!p) return null;
+            var r = p.getBoundingClientRect();
+            return { left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height) };
+          })()
         };
       },
-      well: function () {
-        return {
-          found: wellHint.found, count: wellHint.count,
-          hinting: slotEl.classList.contains('is-hinting')
-        };
-      },
-      sound: Sound.state,
-      holdScan: function (t) {
-        inspect.phase = 'scan';
-        inspect.scanT = t;
-        inspect.hold = true;
-        kick();
-      }
+      sound: Sound.state
     };
   }
 

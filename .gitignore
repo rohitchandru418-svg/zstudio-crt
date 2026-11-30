@@ -7,3 +7,4 @@ node_modules/
 .agent_tmp/
 crt-screen-test/
 *.bak.js
+*.patch
