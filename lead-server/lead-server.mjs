@@ -21,7 +21,9 @@ const LEADS = path.join(HERE, 'leads.jsonl');
 const PORT = Number(process.env.PORT || 12000);
 const KEY = process.env.LEADS_KEY || '';
 const SLACK = process.env.SLACK_WEBHOOK_URL || '';
-const ORIGIN = process.env.CORS_ORIGIN || '*';
+const ORIGINS = (process.env.CORS_ORIGIN || '*').split(',')
+  .map(function (o) { return o.trim(); })
+  .filter(Boolean);
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -38,17 +40,26 @@ const TYPES = {
 };
 
 const CORS = {
-  'Access-Control-Allow-Origin': ORIGIN,
   'Access-Control-Allow-Methods': 'POST, GET, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
-  'Access-Control-Max-Age': '86400'
+  'Access-Control-Max-Age': '86400',
+  'Vary': 'Origin'
 };
 
-function send(res, code, body, type) {
+/* a comma-separated list in CORS_ORIGIN lets a preview and production share
+   the one endpoint; anything unlisted gets no allow-origin and is refused */
+function corsFor(req) {
+  const from = req.headers.origin || '';
+  const hit = ORIGINS.indexOf('*') !== -1 ? '*' :
+    (ORIGINS.indexOf(from) !== -1 ? from : '');
+  return hit ? { 'Access-Control-Allow-Origin': hit } : {};
+}
+
+function send(res, code, body, type, req) {
   res.writeHead(code, Object.assign({
     'Content-Type': type || 'text/plain; charset=utf-8',
     'Cache-Control': 'no-store'
-  }, CORS));
+  }, CORS, req ? corsFor(req) : {}));
   res.end(body);
 }
 
@@ -146,7 +157,7 @@ async function slack(text) {
 const server = http.createServer(function (req, res) {
   const url = new URL(req.url, 'http://' + (req.headers.host || 'localhost'));
 
-  if (req.method === 'OPTIONS') return send(res, 204, '');
+  if (req.method === 'OPTIONS') return send(res, 204, '', null, req);
 
   if (req.method === 'GET' && url.pathname === '/healthz') {
     return send(res, 200, 'ok');
@@ -156,7 +167,7 @@ const server = http.createServer(function (req, res) {
     const ip = (req.headers['x-forwarded-for'] || '').split(',')[0].trim() ||
       req.socket.remoteAddress || 'unknown';
     if (throttled(ip)) {
-      return send(res, 429, '{"ok":false,"error":"too many"}', TYPES['.json']);
+      return send(res, 429, '{"ok":false,"error":"too many"}', TYPES['.json'], req);
     }
     let raw = '';
     req.on('data', function (c) {
@@ -165,11 +176,11 @@ const server = http.createServer(function (req, res) {
     });
     req.on('end', function () {
       let lead;
-      try { lead = JSON.parse(raw); } catch (e) { return send(res, 400, '{"ok":false,"error":"bad json"}', TYPES['.json']); }
+      try { lead = JSON.parse(raw); } catch (e) { return send(res, 400, '{"ok":false,"error":"bad json"}', TYPES['.json'], req); }
       const name = String(lead.name || '').trim();
       const email = String(lead.email || '').trim();
       if (!name || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
-        return send(res, 422, '{"ok":false,"error":"name and email required"}', TYPES['.json']);
+        return send(res, 422, '{"ok":false,"error":"name and email required"}', TYPES['.json'], req);
       }
       const record = {
         id: 'lead_' + Date.now().toString(36),
@@ -183,12 +194,17 @@ const server = http.createServer(function (req, res) {
         page: lead.page || null,
         ts: new Date().toISOString()
       };
-      fs.appendFileSync(LEADS, JSON.stringify(record) + '\n');
+      try {
+        fs.appendFileSync(LEADS, JSON.stringify(record) + '\n');
+      } catch (e) {
+        /* a read-only or full disk must not lose the lead or the process */
+        console.error('lead not stored: ' + e.message);
+      }
       slack(':inbox_tray: *New brief* — ' + record.name +
         (record.company ? ' (' + record.company + ')' : '') +
         '\n' + record.email + ' · ' + record.timeline + ' · ' + record.next +
         '\n' + record.message);
-      send(res, 200, JSON.stringify({ ok: true, id: record.id }), TYPES['.json']);
+      send(res, 200, JSON.stringify({ ok: true, id: record.id }), TYPES['.json'], req);
     });
     return;
   }
@@ -209,7 +225,7 @@ const server = http.createServer(function (req, res) {
     res.writeHead(200, Object.assign({
       'Content-Type': TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream',
       'Cache-Control': 'no-cache'
-    }, CORS));
+    }, CORS, corsFor(req)));
     fs.createReadStream(file).pipe(res);
   });
 });
