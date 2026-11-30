@@ -41,7 +41,7 @@
     .boot, .boot__bar i, .boot__label { transition-duration: .01ms; }
   }
 </style>
-<link rel="stylesheet" href="landing.css?v=89">
+<link rel="stylesheet" href="landing.css?v=96">
 <link rel="stylesheet" href="marvin.css?v=11">
 </head>
 <body>
@@ -105,14 +105,28 @@
               </button>
             </div>
 
-            <button class="menu-open" id="menuOpen" type="button" aria-expanded="false" aria-controls="menu">Menu</button>
+            <button class="menu-open" id="menuOpen" type="button" aria-expanded="false" aria-controls="menu" aria-label="Open menu">
+              <svg class="menu-open__icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <circle class="md" cx="6" cy="6" r="1.7"/>
+                <circle class="md" cx="12" cy="6" r="1.7"/>
+                <circle class="md" cx="18" cy="6" r="1.7"/>
+                <circle class="md" cx="6" cy="12" r="1.7"/>
+                <circle class="md" cx="12" cy="12" r="1.7"/>
+                <circle class="md" cx="18" cy="12" r="1.7"/>
+                <circle class="md" cx="6" cy="18" r="1.7"/>
+                <circle class="md" cx="12" cy="18" r="1.7"/>
+                <circle class="md" cx="18" cy="18" r="1.7"/>
+              </svg>
+              <span class="menu-open__label">Menu</span>
+            </button>
           </header>
 
           <section class="hero" aria-labelledby="heroTitle">
-            <p class="hero__eyebrow">Design, develop &amp; deploy web apps</p>
+            <p class="hero__eyebrow">A human-led studio</p>
             <h1 class="hero__title" id="heroTitle">Digital work<br>with weight.</h1>
-            <p class="hero__text">Minsky builds simple, thoughtful tech systems for your ideas — sites, products and interactive worlds for people who care how things feel.</p>
+            <p class="hero__text">Minsky thinks in many small parts and answers with one mind. A human lead decides at every step — the agents are the method, not the author.</p>
             <button class="cta" id="cta" type="button">Start a project<span class="cta__arrow" aria-hidden="true">&#8599;</span></button>
+            <p class="hero__note">Agents think. Leads decide.</p>
           </section>
 
           <div class="slot" id="slot">
@@ -144,7 +158,6 @@
           <div class="menu__scrim" data-menu-close></div>
           <div class="menu__panel" role="dialog" aria-modal="true" aria-label="Menu">
             <div class="menu__head">
-              <span class="menu__eyebrow">Index</span>
               <button class="menu__close" type="button" data-menu-close>Close</button>
             </div>
             <nav class="menu__nav" aria-label="Main">
@@ -214,7 +227,7 @@
 
   <script src="crt-screen.js?v=12"></script>
   <script src="glow.js?v=17"></script>
-  <script src="landing.js?v=119"></script>
-  <script src="marvin.js?v=20" defer></script>
+  <script src="landing.js?v=157"></script>
+  <script src="marvin.js?v=31" defer></script>
 </body>
 </html>

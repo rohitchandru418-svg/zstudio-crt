@@ -14,6 +14,13 @@
   var soundBtn = document.getElementById('soundToggle');
   var menuEl   = document.getElementById('menu');
   var menuBtn  = document.getElementById('menuOpen');
+  var ctaBtn   = document.getElementById('cta');
+
+  /* the hero CTA is the shortest path to a conversation: open Marvin on the
+     project-brief mission instead of leaving the visitor to find the bot */
+  if (ctaBtn) ctaBtn.addEventListener('click', function () {
+    if (window.__marvin) window.__marvin.open({ intent: 'brief' });
+  });
 
   var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -54,6 +61,16 @@
       blurb: 'A sleek summit app for networking, scheduling, and startup discovery.'
     }
   ];
+
+  /* ------------------------------------------------------------
+     page context for Marvin — the assistant is allowed to know
+     which print the visitor is reading and what is in the well
+     ------------------------------------------------------------ */
+  var pageContext = {
+    project: null, lastProject: null, kind: null, year: null,
+    about: false, blurb: null, slot: null
+  };
+  window.__minskyContext = pageContext;
 
   /* ------------------------------------------------------------
      helpers
@@ -292,7 +309,7 @@
     g.scale(2, 2);
 
     /* stock is never a flat fill: it falls warm to cool, and it has a fibre */
-    var paper = g.createLinearGradient(0, 0, cw * 0.22, ch);
+    var paper = g.createLinearGradient(0, 0, 0, ch);
     paper.addColorStop(0, '#f3eee5');
     paper.addColorStop(0.55, '#e9e4da');
     paper.addColorStop(1, '#ddd7ca');
@@ -369,6 +386,7 @@
      cards
      ------------------------------------------------------------ */
   var cards = [];
+  var BIRTH_ENABLED = false; /* card birth parked — client feedback */
   var cardCount = 7;
   var zTop = 20;
   var heroRect = null;
@@ -394,7 +412,7 @@
         pitch0: ((i % 4) - 1.5) * 0.018,
         hover: false, drag: false, home: true, flying: false, free: false,
         about: !!work.about,
-        grabX: 0, grabY: 0,
+        grabX: 0, grabY: 0, latched: false,
         rx: 0, ry: 0, restRot: 0,
         windMotion: createWindMotion(),
         windTiltX: 0, windTiltZ: 0, windLift: 0, windTwist: 0,
@@ -404,6 +422,7 @@
         reveal: 1, placed: false, openOnArrive: false
       };
     });
+    if (BIRTH_ENABLED) cards.forEach(function (c) { CardBirth.init(c); });
   }
 
   var ANCHORS = {
@@ -486,7 +505,7 @@
       c.hx = safe.left + ((a[0] + 1) / 2) * (safe.right - safe.left);
       c.hy = safe.top + ((a[1] + 1) / 2) * (safe.bottom - safe.top);
 
-      for (var pass = 0; pass < 4; pass += 1) {
+      for (var pass = 0; pass < 6; pass += 1) {
         var b = aabb(c);
         c.hx = clamp(c.hx, safe.left + b.hw, safe.right - b.hw);
         c.hy = clamp(c.hy, safe.top + b.hh, safe.bottom - b.hh);
@@ -504,6 +523,11 @@
           }
         }
       }
+
+      /* a push-out can end outside the safe area; settle it back inside */
+      var bb = aabb(c);
+      c.hx = clamp(c.hx, safe.left + bb.hw, safe.right - bb.hw);
+      c.hy = clamp(c.hy, safe.top + bb.hh, safe.bottom - bb.hh);
 
       if (c.home) {
         c.tx = c.hx; c.ty = c.hy; c.trot = c.hrot;
@@ -555,6 +579,13 @@
   var KR = 105, DR = 13;
   var SLOT_K = 170, SLOT_D = 16;
 
+  /* polaroid interaction — mirrors the reference card behaviour:
+     hover lifts and tilts toward the cursor; a grab holds a fixed
+     tilt; a release carries momentum; the plate magnetises. */
+  var HOVER_LIFT = 0.16, HOVER_TILT = 0.32;
+  var HOLD_TILT_X = 0.36, HOLD_TILT_Z = -0.2;
+  var CAPTURE_RADIUS = 0.42, RELEASE_DISTANCE = 1.6, MAGNET_RESISTANCE = 0.08;
+
   /* ------------------------------------------------------------
      wind — the reference model: a gust sampled from the pointer's
      speed, an impulse per stroke, and a damped sheet that keeps the
@@ -562,10 +593,10 @@
      ------------------------------------------------------------ */
   var WIND = {
     enabled: true, strength: 6.26, dragStrength: 0.3, radius: 340,
-    minSpeed: 1000, maxSpeed: 12000, speedCurve: 2, strokePause: 220,
-    impulse: 0.14, drift: 1, mass: 0.7, friction: 2.75, spin: 1.55,
-    lift: 0.5, tilt: 1.4, tiltX: 0.22, tiltZ: 0.16,
-    response: 11.5, decay: 1.25, variation: 0.76
+    minSpeed: 120, maxSpeed: 2600, speedCurve: 1.6, strokePause: 220,
+    impulse: 0.2, drift: 1, mass: 0.7, friction: 2.75, spin: 1.55,
+    lift: 0.9, tilt: 1.4, tiltX: 0.22, tiltZ: 0.16,
+    response: 9, decay: 1.25, variation: 0.76
   };
   var windSample = createWindSample();
   var windState = {
@@ -599,9 +630,20 @@
       sample.x = x; sample.y = y; sample.time = time;
       return;
     }
-    var seconds = Math.max(0.001, (time - sample.time) / 1000);
-    sample.vx = (x - sample.x) / seconds;
-    sample.vy = (y - sample.y) / seconds;
+    var seconds = Math.max(0.008, (time - sample.time) / 1000);
+    /* low-pass the pointer velocity: raw per-event deltas spike on fast
+       flicks and jitter at high pointer rates, which reads as random wind */
+    var rawVx = (x - sample.x) / seconds;
+    var rawVy = (y - sample.y) / seconds;
+    var blend = 1 - Math.exp(-seconds / 0.055);
+    sample.vx += (rawVx - sample.vx) * blend;
+    sample.vy += (rawVy - sample.vy) * blend;
+    var speed = Math.hypot(sample.vx, sample.vy);
+    if (speed > 5200) {
+      sample.vx *= 5200 / speed;
+      sample.vy *= 5200 / speed;
+      speed = 5200;
+    }
     if (x !== sample.x || y !== sample.y) {
       if (sample.moveTime !== null && time - sample.moveTime >= (controls.strokePause || 220)) {
         sample.strokeArmed = true;
@@ -865,13 +907,13 @@
     return clamp(1 - (ox * oy) / (c.w * c.h) * gain, 0, 1);
   }
 
-  function heroFade(c) { return clearFade(c, heroRect, 4.2); }
+  function heroFade(c) { return clearFade(c, heroRect, 1.6); }
 
   /* the slot is a reader plate: a print passing over it dissolves rather than
      landing on top of whatever is already sitting there */
   function slotFade(c) {
     if (!slotRect) return 1;
-    return clearFade(c, { left: slotRect.left - 10, right: slotRect.right + 10, top: slotRect.top - 10, bottom: slotRect.bottom + 10 }, 3.4);
+    return clearFade(c, { left: slotRect.left - 10, right: slotRect.right + 10, top: slotRect.top - 10, bottom: slotRect.bottom + 10 }, 1.4);
   }
 
   function sendHome(c) {
@@ -880,12 +922,14 @@
     c.liftV = 0;
     c.home = true;
     c.flying = false;
+    c.latched = false;
     c.free = false;
     c.rx = c.hx; c.ry = c.hy;
     c.restRot = c.hrot;
     c.tx = c.hx; c.ty = c.hy; c.trot = c.hrot;
     c.liftV = 0;
     c.reveal = 1;
+    CardBirth.resume(c);
     if (!cards.some(function (o) { return !o.home; })) slotEl.classList.remove('is-filled');
   }
 
@@ -895,6 +939,7 @@
     if (c.home) c.reveal = 0;
     c.home = false;
     c.drag = false;
+    c.latched = false;
     c.free = true;
     c.tx = slotRect.cx; c.ty = slotRect.cy; c.trot = 0;
     c.vx *= 0.3; c.vy *= 0.3; c.vrot = 0;
@@ -905,6 +950,8 @@
     wellHint.found = true;
     slotEl.classList.remove('is-armed');
     slotEl.classList.add('is-filled');
+    pageContext.slot = WORKS[c.i] ? WORKS[c.i].title : null;
+    CardBirth.freeze(c);
     Sound.seat();
   }
 
@@ -924,6 +971,7 @@
     c.locked = true;
     c.home = false;
     c.flying = false;
+    CardBirth.freeze(c);
     c.rx = c.tx;
     c.ry = c.ty;
     c.restRot = 0;
@@ -961,6 +1009,7 @@
   function endInspect() {
     if (!inspect.active) return;
     var c = inspect.card;
+    pageContext.slot = null;
     if (c) {
       c.locked = true;
       sendHome(c);
@@ -1024,18 +1073,22 @@
     var c = pick(nx, ny);
     if (c !== hoverCard) {
       hoverCard = c;
+      if (c) {
+        var cl = cardLocal(c, nx, ny);
+        CardBirth.hover(c, cl.x, cl.y);
+      }
       if (c && !down && !inspect.active && !storyOpen && e.pointerType !== 'touch' && now - lastTick > 45) {
         lastTick = now;
         Sound.tick();
       }
     }
+    var hoverLocal = c ? cardLocal(c, nx, ny) : null;
     cards.forEach(function (card) {
       card.hover = card === c;
       card.tilt = card === c ? clamp((nx - card.x) * 0.0006, -0.075, 0.075) : 0;
-      card.lxT = card === c ? clamp((nx - card.x) / (card.w * 1.7), -1, 1) : 0;
-      card.lyT = card === c ? clamp((ny - card.y) / (card.h * 1.7), -1, 1) : 0;
+      card.lxT = (card === c && hoverLocal) ? clamp(hoverLocal.x / (card.w * 0.5), -1, 1) : 0;
+      card.lyT = (card === c && hoverLocal) ? clamp(hoverLocal.y / (card.h * 0.5), -1, 1) : 0;
     });
-    canvas.style.cursor = c ? 'grab' : 'default';
     kick();
   }
 
@@ -1058,6 +1111,7 @@
     }
     c.drag = true;
     c.free = true;
+    c.latched = false;
     bringToFront(c);
     c.grabX = c.x - e.clientX;
     c.grabY = c.y - e.clientY;
@@ -1092,25 +1146,25 @@
       return;
     }
 
-    /* the plate is a target: a card let go over it goes in. The About
-       print is a story, not a project, so it is never inspected. */
-    if (!c.about && slotRect) {
-      var ox = Math.min(c.x + c.w / 2, slotRect.right) - Math.max(c.x - c.w / 2, slotRect.left);
-      var oy = Math.min(c.y + c.h / 2, slotRect.bottom) - Math.max(c.y - c.h / 2, slotRect.top);
-      if (ox > 0 && oy > 0 && (ox * oy) / (c.w * c.h) > 0.22) {
-        place(c);
-        c.openOnArrive = true;
-        kick();
-        return;
-      }
+    /* the magnet took hold: let go and it docks, then opens */
+    if (c.latched && !c.about) {
+      place(c);
+      c.openOnArrive = true;
+      c.latched = false;
+      kick();
+      return;
     }
 
-    /* let go: it lands where the hand left it, then settles there */
+    /* otherwise it keeps the hand's momentum, then settles where it lands */
     c.x = clamp(c.x, safe.left + c.w / 2, safe.right - c.w / 2);
     c.y = clamp(c.y, safe.top + c.h / 2, safe.bottom - c.h / 2);
-    c.rx = c.x; c.ry = c.y;
-    c.restRot = c.rot;
-    c.vx = 0; c.vy = 0;
+    c.vx = clamp(c.vx, -2000, 2000);
+    c.vy = clamp(c.vy, -2000, 2000);
+    c.rx = clamp(c.x + c.vx * 0.14, safe.left + c.w / 2, safe.right - c.w / 2);
+    c.ry = clamp(c.y + c.vy * 0.14, safe.top + c.h / 2, safe.bottom - c.h / 2);
+    c.restRot = c.rot + clamp(c.vrot * 0.05, -0.08, 0.08);
+    c.vrot = clamp(c.vrot, -5, 5);
+    c.latched = false;
     c.settleLift = { from: c.lift, to: 0, t: 0, dur: 0.4 };
     c.liftV = 0;
     c.free = true;
@@ -1209,6 +1263,25 @@
            leads the paper rather than the paper snapping to the hand */
         var tx = pointer.x + c.grabX;
         var ty = pointer.y + c.grabY;
+
+        /* magnetic plate: near the drop zone the print sticks, with a
+           rubber-band so the hand can still pull it back out */
+        if (slotRect && !c.about) {
+          var scx = slotRect.cx, scy = slotRect.cy;
+          var sw = Math.max(1, slotRect.right - slotRect.left);
+          var sh = Math.max(1, slotRect.bottom - slotRect.top);
+          var dxn = (tx - scx) / (sw * CAPTURE_RADIUS);
+          var dyn = (ty - scy) / (sh * CAPTURE_RADIUS);
+          var dist = Math.hypot(dxn, dyn);
+          if (c.latched ? dist <= RELEASE_DISTANCE : dist <= 1) {
+            c.latched = true;
+            tx = scx + (tx - scx) * MAGNET_RESISTANCE;
+            ty = scy + (ty - scy) * MAGNET_RESISTANCE;
+          } else {
+            c.latched = false;
+          }
+        }
+
         var f = 1 - Math.exp(-17 * dt);
         var nx = c.x + (tx - c.x) * f;
         var ny = c.y + (ty - c.y) * f;
@@ -1274,7 +1347,8 @@
         c.liftV = 0;
         if (k >= 1) { c.lift = sl.to; c.settleLift = null; }
       } else {
-        c.lift = 0;
+        var hoverLift = (c.hover && c.home && !calm) ? HOVER_LIFT : 0;
+        c.lift += (hoverLift - c.lift) * (1 - Math.exp(-12 * dt));
         c.liftV = 0;
       }
 
@@ -1290,13 +1364,25 @@
       c.bendX += c.bendXV * dt;
       if (Math.abs(c.bendX) < 0.05 && Math.abs(c.bendXV) < 0.05) { c.bendX = 0; c.bendXV = 0; }
 
-      var lean = 1 - Math.exp(-13 * dt);
+      var lean = 1 - Math.exp(-10 * dt);
       c.lx += (c.lxT - c.lx) * lean;
       c.ly += (c.lyT - c.ly) * lean;
 
-      var yawT = calm ? c.yaw0 : c.yaw0 + c.lx * 0.17 + c.windTiltZ * WIND.tiltZ + Math.sin(now * 0.00043 + c.i * 1.9) * 0.02;
-      var pitchT = calm ? c.pitch0 : c.pitch0 + c.ly * 0.13 + c.windTiltX * WIND.tiltX + clamp(c.vx * 0.00016, -0.06, 0.06);
-      var poseEase = 1 - Math.exp(-9 * dt);
+      var yawT, pitchT;
+      if (c.drag) {
+        yawT = HOLD_TILT_Z + clamp(c.vx * 0.00020, -0.12, 0.12);
+        pitchT = HOLD_TILT_X + clamp(c.vy * 0.00014, -0.08, 0.08);
+      } else if (c.hover && c.home) {
+        yawT = c.yaw0 + c.lx * HOVER_TILT;
+        pitchT = c.pitch0 - c.ly * HOVER_TILT;
+      } else if (calm) {
+        yawT = c.yaw0;
+        pitchT = c.pitch0;
+      } else {
+        yawT = c.yaw0 + c.windTiltZ * WIND.tiltZ + Math.sin(now * 0.00043 + c.i * 1.9) * 0.02;
+        pitchT = c.pitch0 + c.windTiltX * WIND.tiltX;
+      }
+      var poseEase = 1 - Math.exp(-10 * dt);
       c.yaw += (yawT - c.yaw) * poseEase;
       c.pitch += (pitchT - c.pitch) * poseEase;
 
@@ -1313,6 +1399,12 @@
     var hw = (c.w * co + c.h * si) / 2;
     var hh = (c.w * si + c.h * co) / 2;
     return { left: c.x - hw, right: c.x + hw, top: c.y - hh, bottom: c.y + hh };
+  }
+
+  function cardLocal(c, x, y) {
+    var dx = x - c.x, dy = y - c.y;
+    var co = Math.cos(-c.rot), si = Math.sin(-c.rot);
+    return { x: dx * co - dy * si, y: dx * si + dy * co };
   }
 
   /* a sheet dropped across another rests on it: rank decides who is on
@@ -1658,10 +1750,10 @@
         ctx.translate(cx, cy);
         ctx.rotate(rot);
         ctx.scale(s, s);
-        ctx.drawImage(c.canvas, -c.w / 2, -c.h / 2, c.w, c.h);
+        ctx.drawImage(c.tex || c.canvas, -c.w / 2, -c.h / 2, c.w, c.h);
         ctx.restore();
       } else {
-        warpQuad(c.canvas, cardQuad(c, cx, cy, rot, s));
+        warpQuad(c.tex || c.canvas, cardQuad(c, cx, cy, rot, s));
       }
       return;
     }
@@ -1671,7 +1763,7 @@
     /* each strip overlaps its neighbour by a couple of pixels so the clip
        edge of one is painted over by the next; without this the anti-aliased
        clip seams read as cut lines across a flexing print */
-    var overlap = 2;
+    var overlap = 6;
     for (var i = 0; i < N; i += 1) {
       var um = (i + 0.5) / N;
       var b = bend * Math.sin(Math.PI * um);
@@ -1686,7 +1778,7 @@
         cardPoint(c, cx, cy, rot, s, lx1 + bx, hh + b),
         cardPoint(c, cx, cy, rot, s, lx0 + bx, hh + b)
       ];
-      warpStrip(c.canvas, q, u0, u1);
+      warpStrip(c.tex || c.canvas, q, u0, u1);
     }
   }
 
@@ -1698,6 +1790,7 @@
 
   function drawCastShadow(c, liftN, rot, cx, cy, s) {
     var baseA = ctx.globalAlpha;
+    var bs = c.birthPaper === undefined ? 1 : c.birthPaper;
     var off = 3 + liftN * 52;
     var ox = off * 0.55, oy = off * 0.95;
     var wide = clamp(liftN + Math.abs(c.bend || 0) / (c.h * 1.4), 0, 1);
@@ -1705,12 +1798,12 @@
 
     if (wide > 0.02) {
       var qc = expandQuad(q, (c.shadowCast.width / 2) / c.w, (c.shadowCast.height / 2) / c.h, cx + ox, cy + oy);
-      ctx.globalAlpha = baseA * wide * 0.30;
+      ctx.globalAlpha = baseA * bs * wide * 0.30;
       warpQuad(c.shadowCast, qc);
     }
 
     var qs = expandQuad(q, (c.shadowSoft.width / 2) / c.w, (c.shadowSoft.height / 2) / c.h, cx + ox, cy + oy);
-    ctx.globalAlpha = baseA * 0.48 * (1 - wide * 0.55);
+    ctx.globalAlpha = baseA * bs * 0.48 * (1 - wide * 0.55);
     warpQuad(c.shadowSoft, qs);
     ctx.globalAlpha = baseA;
   }
@@ -1718,13 +1811,14 @@
   function drawCard(c) {
     var lifted = c.drag || c.lift > 0.18 || c.windLift > 0.12;
     var fade = c.home && !c.free && !lifted ? Math.min(edgeFade(c), heroFade(c), slotFade(c)) : 1;
-    if (fade < 0.02) return;
+    /* a home print stays readable even when it overlaps the headline */
+    if (fade < 1) fade = Math.max(fade, 0.26);
     if (fade < 1) ctx.globalAlpha = fade;
 
     var stack = c.stackLift || 0;
     var liftN = clamp(c.lift + (c.windLift || 0) + stack / c.h, 0, 1.2);
     var s = 1 + liftN * 0.075;
-    var rot = c.rot + (c.asway || 0) + (c.windTwist || 0);
+    var rot = c.rot + (c.asway || 0) + (c.windTwist || 0) - (c.windTiltZ || 0) * 0.10;
     var cx = c.x + (c.ax || 0);
     var cy = c.y + (c.ay || 0) - stack;
     var shadowY = c.y + (c.ay || 0);
@@ -1736,6 +1830,7 @@
 
     /* everything that lies on the sheet shares a single clip */
     var turn = clamp(Math.abs(c.yaw) * 3.4 + liftN * 0.55, 0, 1);
+    var paperA = c.birthPaper === undefined ? 1 : c.birthPaper;
     var revealing = c.reveal < 1;
     if (turn > 0.02 || !calmNow || revealing) {
       ctx.save();
@@ -1744,27 +1839,27 @@
 
       /* clearcoat: the edge turning away catches the tube, the other falls
          into shade */
-      if (turn > 0.02) {
+      if (turn > 0.02 && paperA > 0.02) {
         var dir = c.yaw >= 0 ? 1 : -1;
         var gl = ctx.createLinearGradient(
           cx - c.w * 0.62 * dir, cy - c.h * 0.62,
           cx + c.w * 0.62 * dir, cy + c.h * 0.62
         );
-        gl.addColorStop(0, 'rgba(255,250,240,' + (0.13 * turn).toFixed(3) + ')');
-        gl.addColorStop(0.40, 'rgba(255,250,240,' + (0.03 * turn).toFixed(3) + ')');
-        gl.addColorStop(0.62, 'rgba(0,0,0,' + (0.04 * turn).toFixed(3) + ')');
-        gl.addColorStop(1, 'rgba(0,0,0,' + (0.18 * turn).toFixed(3) + ')');
+        gl.addColorStop(0, 'rgba(255,250,240,' + (0.13 * turn * paperA).toFixed(3) + ')');
+        gl.addColorStop(0.40, 'rgba(255,250,240,' + (0.03 * turn * paperA).toFixed(3) + ')');
+        gl.addColorStop(0.62, 'rgba(0,0,0,' + (0.04 * turn * paperA).toFixed(3) + ')');
+        gl.addColorStop(1, 'rgba(0,0,0,' + (0.18 * turn * paperA).toFixed(3) + ')');
         ctx.fillStyle = gl;
         ctx.fillRect(cx - c.w, cy - c.h, c.w * 2, c.h * 2);
       }
 
       /* a slow rake of tube light travels across the gloss */
-      if (!calmNow) {
+      if (!calmNow && paperA > 0.02) {
         var sweep = ((frameNow * 0.00006 + c.i * 0.17) % 1 + 1) % 1;
         var bx = cx - c.w * 0.7 + sweep * c.w * 1.4;
         var rake = ctx.createLinearGradient(bx - c.w * 0.30, cy - c.h * 0.5, bx + c.w * 0.30, cy + c.h * 0.5);
         rake.addColorStop(0, 'rgba(255,250,240,0)');
-        rake.addColorStop(0.5, 'rgba(255,250,240,0.055)');
+        rake.addColorStop(0.5, 'rgba(255,250,240,' + (0.055 * paperA).toFixed(3) + ')');
         rake.addColorStop(1, 'rgba(255,250,240,0)');
         ctx.fillStyle = rake;
         ctx.fillRect(cx - c.w, cy - c.h, c.w * 2, c.h * 2);
@@ -1788,7 +1883,7 @@
 
     /* the cut edge of the paper, catching the light */
     ctx.save();
-    ctx.strokeStyle = 'rgba(255,250,240,' + (0.06 + liftN * 0.16).toFixed(3) + ')';
+    ctx.strokeStyle = 'rgba(255,250,240,' + ((0.06 + liftN * 0.16) * paperA).toFixed(3) + ')';
     ctx.lineWidth = 1;
     pathQuad(q);
     ctx.stroke();
@@ -1797,11 +1892,618 @@
     if (fade < 1) ctx.globalAlpha = 1;
   }
 
+  /* ------------------------------------------------------------
+     card birth — a print shop on the shelf.
+     Agents (ink dabs with trails) arrive, align to the crop marks,
+     stamp the halftone in patches, the press fuses it to the print,
+     and the print is handled. The human is the loupe: hovering
+     erases the print from the pointer and the shop rebuilds it.
+     ------------------------------------------------------------ */
+  var CardBirth = (function () {
+    var ARRIVE = 1.2, ALIGN = 0.75, STAMP = 1.1, PRESS = 0.7;
+    var HOLD_MIN = 8, HOLD_MAX = 12;
+    var DISSOLVE = 0.55;
+    var COLS = 10, ROWS = 8, LINES = 3;
+    var active = null;
+    var sprites = null;
+
+    function lean() {
+      return calmNow || document.documentElement.classList.contains('is-lean');
+    }
+
+    function smooth(x) {
+      x = clamp(x, 0, 1);
+      return x * x * (3 - 2 * x);
+    }
+
+    function paper(g, w, h) {
+      g.fillStyle = '#e9e4da';
+      g.fillRect(0, 0, w, h);
+      g.strokeStyle = 'rgba(0,0,0,0.10)';
+      g.lineWidth = 1;
+      g.strokeRect(0.5, 0.5, w - 1, h - 1);
+      g.fillStyle = 'rgba(0,0,0,0.16)';
+      g.fillRect(0, h - 1.2, w, 1.2);
+    }
+
+    function geom(c) {
+      var w = c.w, h = c.h;
+      var pad = w * 0.055;
+      return {
+        w: w, h: h, pad: pad,
+        pw: w - pad * 2,
+        ph: h - pad - w * 0.215,
+        capY: h - w * 0.105,
+        m: Math.max(4, w * 0.045)
+      };
+    }
+
+    function makeSprite(rgb) {
+      var s = document.createElement('canvas');
+      s.width = s.height = 32;
+      var g = s.getContext('2d');
+      var grd = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+      grd.addColorStop(0, 'rgba(' + rgb + ',1)');
+      grd.addColorStop(0.42, 'rgba(' + rgb + ',0.62)');
+      grd.addColorStop(1, 'rgba(' + rgb + ',0)');
+      g.fillStyle = grd;
+      g.fillRect(0, 0, 32, 32);
+      return s;
+    }
+
+    function spriteSet() {
+      if (!sprites) sprites = { ink: makeSprite('24,20,16') };
+      return sprites;
+    }
+
+    function buildField(c) {
+      var G = geom(c);
+      var sw = 84, sh = 102;
+      var tmp = document.createElement('canvas');
+      tmp.width = sw; tmp.height = sh;
+      var tg = tmp.getContext('2d');
+      tg.drawImage(c.canvas, 0, 0, sw, sh);
+      var data = tg.getImageData(0, 0, sw, sh).data;
+      var cell = Math.max(2.6, G.w / 42);
+      var cols = Math.ceil(G.w / cell), rows = Math.ceil(G.h / cell);
+      var pw = G.w / COLS, ph = G.h / ROWS, lh = ph / LINES;
+      var dots = [];
+      for (var y = 0; y < rows; y += 1) {
+        for (var x = 0; x < cols; x += 1) {
+          var sx = Math.min(sw - 1, Math.floor((x + 0.5) / cols * sw));
+          var sy = Math.min(sh - 1, Math.floor((y + 0.5) / rows * sh));
+          var k = (sy * sw + sx) * 4;
+          var lum = (data[k] * 0.299 + data[k + 1] * 0.587 + data[k + 2] * 0.114) / 255;
+          if (lum > 0.80) continue;
+          var hx = x * cell + cell / 2, hy = y * cell + cell / 2;
+          var pi = Math.min(COLS - 1, Math.floor(hx / pw));
+          var pj = Math.min(ROWS - 1, Math.floor(hy / ph));
+          var li = Math.max(0, Math.min(LINES - 1, Math.floor((hy - pj * ph) / lh)));
+          var f = Math.max(0, Math.min(1, (hx - pi * pw) / pw));
+          dots.push({
+            hx: hx, hy: hy,
+            r: 0.5 + (1 - lum) * 1.0,
+            pi: pi, pj: pj,
+            u0: (li + (li % 2 ? 1 - f : f)) / LINES,
+            dep: 0, dist: 0, lift: 0
+          });
+        }
+      }
+      return { G: G, dots: dots, cell: cell, cols: cols, rows: rows, pw: pw, ph: ph, lh: lh };
+    }
+
+    function buildAgents(c, f) {
+      var G = f.G, agents = [];
+      for (var pj = 0; pj < ROWS; pj += 1) {
+        for (var pi = 0; pi < COLS; pi += 1) {
+          var x0 = pi * f.pw, y0 = pj * f.ph;
+          var cxp = x0 + f.pw / 2, cyp = y0 + f.ph / 2;
+          var dl = cxp, dr = G.w - cxp, dtp = cyp, db = G.h - cyp;
+          var m = Math.min(dl, dr, dtp, db);
+          var sx, sy, cx, cy;
+          if (m === dl) { sx = -26 - Math.random() * 34; sy = cyp + (Math.random() - 0.5) * 26; cx = x0 - 14; cy = cyp; }
+          else if (m === dr) { sx = G.w + 26 + Math.random() * 34; sy = cyp + (Math.random() - 0.5) * 26; cx = x0 + f.pw + 14; cy = cyp; }
+          else if (m === dtp) { sx = cxp + (Math.random() - 0.5) * 26; sy = -26 - Math.random() * 34; cx = cxp; cy = y0 - 14; }
+          else { sx = cxp + (Math.random() - 0.5) * 26; sy = G.h + 26 + Math.random() * 34; cx = cxp; cy = y0 + f.ph + 14; }
+          agents.push({
+            pi: pi, pj: pj,
+            x0: x0, y0: y0, cxp: cxp, cyp: cyp,
+            sx: sx, sy: sy, cx: cx, cy: cy,
+            stx: cxp + (cxp < G.w / 2 ? -1 : 1) * (10 + Math.random() * 8),
+            sty: cyp + (Math.random() - 0.5) * 14,
+            startX: x0,
+            startY: y0 + f.lh / 2,
+            delay: Math.random() * 0.32,
+            lead: (pi === (COLS >> 1) && pj === (ROWS >> 1)) || (pi + pj) % 17 === 0,
+            x: sx, y: sy,
+            trail: []
+          });
+        }
+      }
+      return agents;
+    }
+
+    function serp(a, f, u) {
+      u = clamp(u, 0, 1);
+      var li = Math.min(LINES - 1, Math.floor(u * LINES));
+      var t = u * LINES - li;
+      var x = (li % 2) ? a.x0 + f.pw * (1 - t) : a.x0 + f.pw * t;
+      return { x: x, y: a.y0 + (li + 0.5) * f.lh };
+    }
+
+    function agentPos(a, f, b) {
+      if (b.phase === 'arrive') {
+        var u = smooth((b.t - a.delay) / (ARRIVE * 0.82));
+        var e = u;
+        return {
+          x: (1 - e) * (1 - e) * a.sx + 2 * (1 - e) * e * a.cx + e * e * a.stx,
+          y: (1 - e) * (1 - e) * a.sy + 2 * (1 - e) * e * a.cy + e * e * a.sty
+        };
+      }
+      if (b.phase === 'align') {
+        var u2 = smooth((b.t - a.delay * 0.3) / (ALIGN * 0.55));
+        return { x: a.stx + (a.startX - a.stx) * u2, y: a.sty + (a.startY - a.sty) * u2 };
+      }
+      if (b.phase === 'stamp') {
+        var u3 = clamp((b.t - a.delay * 0.15) / (STAMP * 0.85), 0, 1);
+        return serp(a, f, u3);
+      }
+      if (b.phase === 'press') return serp(a, f, 1);
+      return { x: a.cxp, y: a.cyp };
+    }
+
+    function stepAgents(c) {
+      var b = c.birth, f = b.field;
+      if (!f || !b.agents) return;
+      for (var i = 0; i < b.agents.length; i += 1) {
+        var a = b.agents[i];
+        var p = agentPos(a, f, b);
+        a.x = p.x; a.y = p.y;
+        if (b.phase === 'arrive' || b.phase === 'align' || b.phase === 'stamp') {
+          a.trail.push(p.x, p.y);
+          if (a.trail.length > 16) a.trail.splice(0, 2);
+        }
+      }
+    }
+
+    function init(c) {
+      if (c.birth) return;
+      var bc = document.createElement('canvas');
+      bc.width = c.canvas.width;
+      bc.height = c.canvas.height;
+      c.birthCanvas = bc;
+      c.tex = c.canvas;
+      c.birthPaper = 1;
+      c.birth = {
+        phase: 'hold',
+        t: Math.random() * 3,
+        hold: HOLD_MIN + Math.random() * (HOLD_MAX - HOLD_MIN),
+        field: null, agents: null,
+        origin: null, human: false,
+        frozen: false, last: 0
+      };
+    }
+
+    function field(c) {
+      if (!c.birth.field) c.birth.field = buildField(c);
+      return c.birth.field;
+    }
+
+    function agentSet(c) {
+      if (!c.birth.agents) c.birth.agents = buildAgents(c, field(c));
+      return c.birth.agents;
+    }
+
+    function begin(c, phase) {
+      var b = c.birth;
+      b.phase = phase;
+      b.t = 0;
+      b.last = 0;
+      c.tex = c.birthCanvas;
+      c.birthPaper = 1;
+      active = c;
+    }
+
+    function startDissolve(c, origin, human) {
+      var f = field(c);
+      begin(c, 'dissolve');
+      var b = c.birth;
+      b.human = !!human;
+      b.origin = origin || { x: f.G.w / 2, y: f.G.h / 2 };
+      var maxD = 1;
+      for (var i = 0; i < f.dots.length; i += 1) {
+        var d = f.dots[i];
+        var dx = d.hx - b.origin.x, dy = d.hy - b.origin.y;
+        d.dist = Math.sqrt(dx * dx + dy * dy);
+        if (d.dist > maxD) maxD = d.dist;
+      }
+      for (var j = 0; j < f.dots.length; j += 1) f.dots[j].lift = (f.dots[j].dist / maxD) * 0.35;
+      if (human) Sound.tick();
+      draw(c, performance.now());
+    }
+
+    function startArrive(c) {
+      var f = field(c);
+      var ags = agentSet(c);
+      begin(c, 'arrive');
+      for (var i = 0; i < ags.length; i += 1) ags[i].trail.length = 0;
+      for (var j = 0; j < f.dots.length; j += 1) f.dots[j].dep = 0;
+      draw(c, performance.now());
+    }
+
+    function dotDep(c, d, p) {
+      var b = c.birth;
+      if (b.phase === 'stamp') {
+        var a = b.agents[d.pj * COLS + d.pi];
+        var u = a ? clamp((b.t - a.delay * 0.15) / (STAMP * 0.85), 0, 1) : 1;
+        return smooth((u - d.u0) / 0.07);
+      }
+      if (b.phase === 'press' || b.phase === 'dissolve') return 1;
+      return 0;
+    }
+
+    function drawCrop(g, G, a) {
+      g.strokeStyle = 'rgba(26,23,19,' + (0.42 * a).toFixed(3) + ')';
+      g.lineWidth = 0.8;
+      g.strokeRect(G.pad, G.pad, G.pw, G.ph);
+      var ruleY = G.pad + G.ph + (G.capY - G.pad - G.ph) * 0.4;
+      g.beginPath(); g.moveTo(G.pad, ruleY); g.lineTo(G.pad + G.pw, ruleY); g.stroke();
+      var cm = Math.max(3, G.m * 1.4);
+      [[G.m, G.m, 1, 1], [G.w - G.m, G.m, -1, 1], [G.m, G.h - G.m, 1, -1], [G.w - G.m, G.h - G.m, -1, -1]].forEach(function (q) {
+        g.beginPath();
+        g.moveTo(q[0], q[1] + q[3] * cm); g.lineTo(q[0], q[1]); g.lineTo(q[0] + q[2] * cm, q[1]);
+        g.stroke();
+      });
+    }
+
+    function draw(c, now) {
+      var b = c.birth, f = b.field;
+      if (!f) return;
+      var G = f.G;
+      var g = c.birthCanvas.getContext('2d');
+      g.setTransform(2, 0, 0, 2, 0, 0);
+      g.clearRect(0, 0, G.w, G.h);
+      paper(g, G.w, G.h);
+
+      var phase = b.phase;
+      var dur = phase === 'arrive' ? ARRIVE : phase === 'align' ? ALIGN : phase === 'stamp' ? STAMP : phase === 'press' ? PRESS : DISSOLVE;
+      var p = Math.min(1, b.t / dur);
+
+      var cropA = 0, gridA = 0, printA = 0, ringA = 0;
+      var ringX = G.w / 2, ringY = G.h / 2, ringR = 12;
+      if (phase === 'arrive') { ringA = 0.8; }
+      else if (phase === 'align') { cropA = Math.min(1, p / 0.3); ringA = 0.8 * (1 - p); }
+      else if (phase === 'stamp') { cropA = 1 - p * 0.7; gridA = 0.085; ringA = 0.15 * (1 - p); }
+      else if (phase === 'press') { gridA = 0.085 * (1 - p); printA = p; }
+      else if (phase === 'dissolve') {
+        ringA = 0.85; ringR = 14;
+        ringX = b.origin.x; ringY = b.origin.y;
+        printA = 1 - p;
+      } else { printA = 1; }
+
+      if (cropA > 0.01) drawCrop(g, G, cropA);
+
+      if (gridA > 0.01) {
+        g.strokeStyle = 'rgba(26,23,19,' + gridA.toFixed(3) + ')';
+        g.lineWidth = 0.4;
+        g.beginPath();
+        for (var gx = f.cell; gx < G.w; gx += f.cell) { g.moveTo(gx, 0); g.lineTo(gx, G.h); }
+        for (var gy = f.cell; gy < G.h; gy += f.cell) { g.moveTo(0, gy); g.lineTo(G.w, gy); }
+        g.stroke();
+      }
+
+      var sp = spriteSet();
+      var fadeDots = phase === 'press' ? 1 - p : 1;
+      for (var i = 0; i < f.dots.length; i += 1) {
+        var d = f.dots[i];
+        var dep = dotDep(c, d, p);
+        if (dep <= 0.01) continue;
+        var sz = d.r * (0.7 + 0.5 * dep);
+        var dx = d.hx, dy = d.hy;
+        if (phase === 'dissolve') {
+          var u = clamp((p - d.lift) / 0.45, 0, 1);
+          dx += (d.hx - b.origin.x) * u * 0.9;
+          dy += (d.hy - b.origin.y) * u * 0.9;
+        }
+        g.globalAlpha = dep * fadeDots;
+        g.drawImage(sp.ink, dx - sz / 2, dy - sz / 2, sz, sz);
+      }
+      g.globalAlpha = 1;
+
+      if (b.agents && phase !== 'dissolve' && phase !== 'hold') {
+        var aA = phase === 'press' ? 1 - p : 1;
+        for (var j = 0; j < b.agents.length; j += 1) {
+          var a = b.agents[j];
+          var tl = a.trail;
+          if (tl.length > 4) {
+            g.strokeStyle = 'rgba(24,20,16,' + (0.30 * aA).toFixed(3) + ')';
+            g.lineWidth = 0.8;
+            g.beginPath();
+            g.moveTo(tl[0], tl[1]);
+            for (var k = 2; k < tl.length; k += 2) g.lineTo(tl[k], tl[k + 1]);
+            g.stroke();
+          }
+          if (a.lead) {
+            g.fillStyle = 'rgba(0,212,107,' + (0.18 * aA).toFixed(3) + ')';
+            g.beginPath(); g.arc(a.x, a.y, 4.5, 0, Math.PI * 2); g.fill();
+          }
+          g.fillStyle = 'rgba(20,17,13,' + (0.9 * aA).toFixed(3) + ')';
+          g.beginPath(); g.arc(a.x, a.y, a.lead ? 1.6 : 1.15, 0, Math.PI * 2); g.fill();
+        }
+      }
+
+      if (printA > 0.01) {
+        g.globalAlpha = printA;
+        g.drawImage(c.canvas, 0, 0, G.w, G.h);
+        g.globalAlpha = 1;
+      }
+
+      if (phase === 'press') {
+        var rx = p * G.w;
+        var rg = g.createLinearGradient(rx - 12, 0, rx + 12, 0);
+        rg.addColorStop(0, 'rgba(255,246,232,0)');
+        rg.addColorStop(0.45, 'rgba(255,246,232,0.55)');
+        rg.addColorStop(0.5, 'rgba(255,250,240,0.85)');
+        rg.addColorStop(0.55, 'rgba(255,246,232,0.55)');
+        rg.addColorStop(1, 'rgba(255,246,232,0)');
+        g.fillStyle = rg;
+        g.fillRect(rx - 12, 0, 24, G.h);
+        g.fillStyle = 'rgba(0,0,0,0.10)';
+        g.fillRect(rx + 8, 0, 3, G.h);
+      }
+
+      if (ringA > 0.01) {
+        g.strokeStyle = 'rgba(0,212,107,' + ringA.toFixed(3) + ')';
+        g.lineWidth = 1.1;
+        g.beginPath(); g.arc(ringX, ringY, ringR, 0, Math.PI * 2); g.stroke();
+        g.beginPath();
+        g.moveTo(ringX - ringR * 1.7, ringY); g.lineTo(ringX + ringR * 1.7, ringY);
+        g.moveTo(ringX, ringY - ringR * 1.7); g.lineTo(ringX, ringY + ringR * 1.7);
+        g.stroke();
+      }
+    }
+
+    function drawThrottled(c, now) {
+      if (now - c.birth.last < 16) return;
+      c.birth.last = now;
+      draw(c, now);
+    }
+
+    function update(dt, now) {
+      if (storyOpen) return;
+      if (lean()) {
+        for (var k = 0; k < cards.length; k += 1) {
+          var ck = cards[k];
+          if (ck.birth && ck.birth.phase !== 'hold') {
+            ck.birth.phase = 'hold';
+            ck.tex = ck.canvas;
+            ck.birthPaper = 1;
+          }
+        }
+        return;
+      }
+      for (var i = 0; i < cards.length; i += 1) {
+        var c = cards[i], b = c.birth;
+        if (!b || c.locked || !c.home || b.frozen) continue;
+        b.t += dt;
+        if (b.phase === 'hold') {
+          if (b.t >= b.hold) {
+            if (active && active !== c && active.birth.phase !== 'hold') b.t = b.hold - 0.4;
+            else startDissolve(c, null, false);
+          }
+        } else if (b.phase === 'dissolve') {
+          if (b.t >= DISSOLVE) startArrive(c);
+          else drawThrottled(c, now);
+        } else if (b.phase === 'arrive') {
+          if (b.t >= ARRIVE) { b.phase = 'align'; b.t = 0; b.last = 0; Sound.tick(); }
+          else { stepAgents(c); drawThrottled(c, now); }
+        } else if (b.phase === 'align') {
+          if (b.t >= ALIGN) { b.phase = 'stamp'; b.t = 0; b.last = 0; Sound.tick(); }
+          else { stepAgents(c); drawThrottled(c, now); }
+        } else if (b.phase === 'stamp') {
+          if (b.t >= STAMP) { b.phase = 'press'; b.t = 0; b.last = 0; Sound.tick(); }
+          else { stepAgents(c); drawThrottled(c, now); }
+        } else if (b.phase === 'press') {
+          if (b.t >= PRESS) {
+            b.phase = 'hold';
+            b.t = 0;
+            b.hold = HOLD_MIN + Math.random() * (HOLD_MAX - HOLD_MIN);
+            c.tex = c.canvas;
+            c.birthPaper = 1;
+            if (active === c) active = null;
+          } else drawThrottled(c, now);
+        }
+      }
+    }
+
+    function hover(c, lx, ly) {
+      if (!c || !c.birth || c.locked || !c.home || lean()) return;
+      if (c.birth.phase !== 'hold') return;
+      var f = field(c);
+      startDissolve(c, { x: f.G.w / 2 + (lx || 0), y: f.G.h / 2 + (ly || 0) }, true);
+    }
+
+    function freezeStage(c, phase, p) {
+      if (!c || !c.birth) return;
+      if (phase === 'reg') phase = 'align';
+      else if (phase === 'halftone') phase = 'stamp';
+      else if (phase === 'print') phase = 'press';
+      var b = c.birth;
+      field(c); agentSet(c);
+      b.phase = phase;
+      b.frozen = true;
+      var dur = phase === 'arrive' ? ARRIVE : phase === 'align' ? ALIGN : phase === 'stamp' ? STAMP : phase === 'press' ? PRESS : DISSOLVE;
+      b.t = (p == null ? 0.6 : p) * dur;
+      c.tex = c.birthCanvas;
+      c.birthPaper = 1;
+      if (phase === 'dissolve') {
+        b.origin = { x: b.field.G.w / 2, y: b.field.G.h / 2 };
+        var maxD = 1;
+        for (var i = 0; i < b.field.dots.length; i += 1) {
+          var d = b.field.dots[i];
+          d.dist = Math.sqrt((d.hx - b.origin.x) * (d.hx - b.origin.x) + (d.hy - b.origin.y) * (d.hy - b.origin.y));
+          if (d.dist > maxD) maxD = d.dist;
+        }
+        for (var j = 0; j < b.field.dots.length; j += 1) b.field.dots[j].lift = (b.field.dots[j].dist / maxD) * 0.35;
+      }
+      stepAgents(c);
+      draw(c, performance.now());
+    }
+
+    function freeze(c) {
+      if (!c || !c.birth) return;
+      var b = c.birth;
+      b.phase = 'hold';
+      b.t = 0;
+      b.frozen = false;
+      c.tex = c.canvas;
+      c.birthPaper = 1;
+      if (active === c) active = null;
+    }
+
+    function resume(c) {
+      if (!c || !c.birth) return;
+      var b = c.birth;
+      b.phase = 'hold';
+      b.t = 0;
+      b.frozen = false;
+      b.hold = HOLD_MIN + Math.random() * (HOLD_MAX - HOLD_MIN);
+      c.tex = c.canvas;
+      c.birthPaper = 1;
+    }
+
+    return { init: init, update: update, hover: hover, freeze: freeze, resume: resume, freezeStage: freezeStage };
+  })();
+
   var liftedNow = false;
+
+  /* ------------------------------------------------------------
+     the mat — a cutting mat printed on the phosphor, full-bleed
+     inside the tube. Soft, dim, lit from the centre, fading at
+     the rim, and cut by the scanlines so it reads as part of the
+     display rather than a layer on top of it.
+     ------------------------------------------------------------ */
+  var matCanvas = null, matW = 0, matH = 0;
+  var gridCanvas = null, gridW = 0, gridH = 0;
+  var grainTile = null;
+
+  function makeGrain() {
+    if (grainTile) return grainTile;
+    var n = 160;
+    var c = document.createElement('canvas');
+    c.width = c.height = n;
+    var g = c.getContext('2d');
+    var img = g.createImageData(n, n);
+    for (var i = 0; i < n * n; i += 1) {
+      if (Math.random() > 0.20) continue;
+      img.data[i * 4] = 236;
+      img.data[i * 4 + 1] = 228;
+      img.data[i * 4 + 2] = 210;
+      img.data[i * 4 + 3] = 6 + Math.random() * 8;
+    }
+    g.putImageData(img, 0, 0);
+    grainTile = c;
+    return c;
+  }
+
+  function buildMat(w, h) {
+    var c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(w));
+    c.height = Math.max(1, Math.round(h));
+    var g = c.getContext('2d');
+    var MINOR = 16;
+    var ox = Math.round(w / 2), oy = Math.round(h / 2);
+
+    g.fillStyle = 'rgba(233,228,218,0.014)';
+    g.fillRect(0, 0, w, h);
+
+    g.fillStyle = 'rgba(233,228,218,0.026)';
+    for (var y = oy % MINOR; y < h; y += MINOR) {
+      for (var x = ox % MINOR; x < w; x += MINOR) {
+        g.fillRect(x, y, 1.1, 1.1);
+      }
+    }
+
+    g.strokeStyle = 'rgba(233,228,218,0.040)';
+    g.lineWidth = 1;
+    g.beginPath();
+    g.moveTo(64, h - 64 - 118); g.lineTo(64, h - 64); g.lineTo(64 + 118, h - 64);
+    g.stroke();
+    g.strokeStyle = 'rgba(233,228,218,0.028)';
+    for (var i = 1; i <= 4; i += 1) {
+      g.beginPath();
+      g.arc(64, h - 64, 118 * i / 4, -Math.PI / 2, 0);
+      g.stroke();
+    }
+
+    var pat = g.createPattern(makeGrain(), 'repeat');
+    if (pat) { g.fillStyle = pat; g.fillRect(0, 0, w, h); }
+
+    var glow = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.min(w, h) * 0.62);
+    glow.addColorStop(0, 'rgba(236,226,206,0.028)');
+    glow.addColorStop(1, 'rgba(236,226,206,0)');
+    g.fillStyle = glow;
+    g.fillRect(0, 0, w, h);
+
+    var fall = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.26, w / 2, h / 2, Math.max(w, h) * 0.60);
+    fall.addColorStop(0, 'rgba(0,0,0,0)');
+    fall.addColorStop(1, 'rgba(0,0,0,0.10)');
+    g.fillStyle = fall;
+    g.fillRect(0, 0, w, h);
+
+    matCanvas = c; matW = w; matH = h;
+  }
+
+  function buildGrid(w, h) {
+    var lw = Math.max(1, Math.round(w)), lh = Math.max(1, Math.round(h));
+    var lines = document.createElement('canvas');
+    lines.width = lw; lines.height = lh;
+    var lg = lines.getContext('2d');
+    var MAJOR = 64;
+    var ox = Math.round(w / 2), oy = Math.round(h / 2);
+    lg.strokeStyle = 'rgba(233,228,218,0.075)';
+    lg.lineWidth = 1;
+    lg.beginPath();
+    for (var x = ox % MAJOR; x < w; x += MAJOR) { lg.moveTo(x + 0.5, 0); lg.lineTo(x + 0.5, h); }
+    for (var y = oy % MAJOR; y < h; y += MAJOR) { lg.moveTo(0, y + 0.5); lg.lineTo(w, y + 0.5); }
+    lg.stroke();
+
+    var c = document.createElement('canvas');
+    c.width = lw; c.height = lh;
+    var g = c.getContext('2d');
+    g.filter = 'blur(0.55px)';
+    g.drawImage(lines, 0, 0);
+    g.filter = 'blur(2.6px)';
+    g.globalAlpha = 0.6;
+    g.drawImage(lines, 0, 0);
+    g.filter = 'none';
+    g.globalAlpha = 1;
+
+    g.globalCompositeOperation = 'destination-in';
+    var mask = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.10, w / 2, h / 2, Math.max(w, h) * 0.60);
+    mask.addColorStop(0, 'rgba(255,255,255,1)');
+    mask.addColorStop(0.55, 'rgba(255,255,255,0.50)');
+    mask.addColorStop(1, 'rgba(255,255,255,0.05)');
+    g.fillStyle = mask;
+    g.fillRect(0, 0, w, h);
+    g.globalCompositeOperation = 'source-over';
+
+    gridCanvas = c; gridW = w; gridH = h;
+  }
+
+  function drawMat(now) {
+    if (!matCanvas || matW !== W || matH !== H) buildMat(W, H);
+    if (!gridCanvas || gridW !== W || gridH !== H) buildGrid(W, H);
+    ctx.drawImage(matCanvas, 0, 0, W, H);
+    ctx.globalAlpha = 0.55 + 0.08 * Math.sin(now * 0.001 * (Math.PI * 2 / 11));
+    ctx.drawImage(gridCanvas, 0, 0, W, H);
+    ctx.globalAlpha = 1;
+  }
 
   function draw(now) {
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     ctx.clearRect(0, 0, W, H);
+    drawMat(now);
 
     var liftAny = false;
     for (var li = 0; li < cards.length; li += 1) {
@@ -1880,6 +2582,7 @@
     last = t;
     adaptQuality(t);
     simulate(dt, t);
+    CardBirth.update(dt, t);
     draw(t);
     Sound.wind(windEnergy, windPan);
     rafId = requestAnimationFrame(loop);
@@ -2339,6 +3042,12 @@
 
       lastFocus = document.activeElement;
       storyOpen = true;
+      pageContext.project = work.title;
+      pageContext.kind = work.kind;
+      pageContext.year = work.year;
+      pageContext.about = !!work.about;
+      pageContext.blurb = work.blurb;
+      pageContext.lastProject = work.title;
       root.setAttribute('aria-hidden', 'false');
       /* let the closed (undeveloped) styles land before opening, so the
          plate actually transitions instead of snapping in fully formed */
@@ -2351,6 +3060,9 @@
     function close() {
       if (!root || !storyOpen) return;
       storyOpen = false;
+      pageContext.project = null;
+      /* keep the last brief so "tell me about <project>" still works
+         from the landing after the card is closed */
       root.classList.remove('is-open');
       root.setAttribute('aria-hidden', 'true');
       Sound.close();
@@ -2472,6 +3184,19 @@
       },
       place: place,
       sendHome: sendHome,
+      rects: function () {
+        return { W: W, H: H, safe: safe, hero: heroRect, slot: slotRect };
+      },
+      fades: function () {
+        return cards.map(function (c) {
+          return { i: c.i, edge: edgeFade(c), hero: heroFade(c), slot: slotFade(c) };
+        });
+      },
+      births: function () {
+        return cards.map(function (c) { return c.birth ? c.birth.phase : 'none'; });
+      },
+      birthHover: function (i) { var c = cards[i]; if (c) CardBirth.hover(c); },
+      birthFreeze: function (i, phase, p) { var c = cards[i]; if (c) CardBirth.freezeStage(c, phase, p); },
       wind: function () {
         return {
           amount: windState.amount, active: windState.active,

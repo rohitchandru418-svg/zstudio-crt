@@ -7,10 +7,54 @@
   if (window.__marvinPanel) return;
 
   var STORE = 'marvin.session.v1';
-  var GREETING = "Hi. I'm Marvin. What's slowing your team down right now?";
-  var CHIPS = ['Quotes take a week', 'Inbox is the queue', 'Reporting is manual', 'Something else'];
-  var HUMAN_LINK = 'mailto:hello@minsky.in';
+  var GREETING = "Hi. I'm Marvin. Tell me what you're trying to build \u2014 or what's slowing your team down.";
+  var CHIPS = ['Start a project', 'Quotes take a week', 'Inbox is the queue', 'Reporting is manual'];
+  var HUMAN_EMAIL = 'hello@minsky.in';
+  /* set to a form endpoint that accepts JSON to capture leads server-side;
+     left empty, the form hands off through the visitor's mail client */
+  /* the lead API runs beside the site locally, and on its own Render
+     service in production (a static site cannot run node) */
+  var LEAD_ENDPOINT = /(^|\.)onrender\.com$/.test(location.hostname)
+    ? 'https://minsky-leads.onrender.com/api/lead'
+    : '/api/lead';
   var ENDPOINT = '/api/marvin';
+
+  /* the landing page publishes which print is open and what is in the
+     well; Marvin may use that, and nothing else, to open the conversation */
+  function readContext() {
+    var c = window.__minskyContext;
+    if (!c) return null;
+    return {
+      project: c.project || null,
+      lastProject: c.lastProject || null,
+      kind: c.kind || null,
+      year: c.year || null,
+      about: !!c.about,
+      blurb: c.blurb || null,
+      slot: c.slot || null
+    };
+  }
+
+  function greetingFor(ctx) {
+    if (ctx && ctx.project && !ctx.about) {
+      return 'You are reading ' + ctx.project + '. Want the short read on it, or shall we talk about what is slowing your team down?';
+    }
+    if (ctx && ctx.project && ctx.about) {
+      return 'That is the studio in one card. Want to talk about what is slowing your team down?';
+    }
+    if (ctx && ctx.lastProject) {
+      return 'Welcome back. You were reading ' + ctx.lastProject + '. Want to pick that up, or start somewhere else?';
+    }
+    return GREETING;
+  }
+
+  function chipsFor(ctx) {
+    var list = CHIPS.slice();
+    var proj = ctx && (ctx.project || ctx.lastProject);
+    if (proj && !ctx.about) list.unshift('Tell me about ' + proj);
+    if (ctx && ctx.slot && ctx.slot !== proj) list.push('What about ' + ctx.slot + '?');
+    return list;
+  }
 
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -128,6 +172,7 @@
   log.setAttribute('role', 'log');
   log.setAttribute('aria-live', 'polite');
   log.setAttribute('aria-relevant', 'additions text');
+  log.setAttribute('aria-busy', 'false');
 
   /* the thread is one block so it can sit against the input even when
      the greeting is hidden and the log is empty */
@@ -139,12 +184,32 @@
   /* ---- the live line: what he is doing, right now ---- */
   var statusRow = el('div', 'mv-status');
   statusRow.setAttribute('title', 'Stop him');
+  statusRow.setAttribute('role', 'status');
+  statusRow.setAttribute('aria-live', 'polite');
   var statusText = el('span', 'mv-status__text', 'idle');
   var signal = el('span', 'mv-signal');
   signal.setAttribute('aria-label', 'confidence');
   for (var si = 0; si < 3; si++) signal.appendChild(el('i'));
+
+  var skipBtn = el('button', 'mv-skip', 'Skip');
+  skipBtn.type = 'button';
+  skipBtn.hidden = true;
+  skipBtn.setAttribute('aria-label', 'Skip to the result');
+  skipBtn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    if (!busy) return;
+    if (mind && mind.skip) mind.skip();
+    setStatus('skipping to the result', 'work');
+  });
+
+  var statusEnd = el('span', 'mv-status__end');
+  statusEnd.appendChild(skipBtn);
+  statusEnd.appendChild(signal);
+  var progressEl = el('span', 'mv-progress');
+  progressEl.hidden = true;
   statusRow.appendChild(statusText);
-  statusRow.appendChild(signal);
+  statusRow.appendChild(progressEl);
+  statusRow.appendChild(statusEnd);
 
   /* ---- chips: rebuilt per turn ---- */
   var chips = el('div', 'mv-chips');
@@ -163,7 +228,7 @@
     session.chips = items.slice();
     saveSession();
   }
-  setChips(session.chips && session.chips.length ? session.chips : null);
+  setChips(session.chips && session.chips.length ? session.chips : chipsFor(readContext()));
 
   var inputRow = el('div', 'mv-inputrow');
   var fld = el('div', 'mv-field');
@@ -194,8 +259,9 @@
   inputRow.appendChild(sendBtn);
 
   var foot = el('div', 'mv-foot');
-  var human = el('a', null, 'Talk to a human');
-  human.href = HUMAN_LINK;
+  var human = el('button', 'mv-foot__link', 'Talk to a human');
+  human.type = 'button';
+  human.addEventListener('click', function () { openLead(); });
 
   var voiceSel = el('select', 'mv-voice');
   voiceSel.setAttribute('aria-label', 'Marvin voice');
@@ -354,7 +420,7 @@
      of crawling one character per second */
   function typeInto(node, text, speed) {
     return new Promise(function (done) {
-      if (reduce) { node.textContent = text; done(); return; }
+      if (reduce || !(speed > 0)) { node.textContent = text; done(); return; }
       var t0 = performance.now();
       var shown = -1;
       (function step() {
@@ -399,7 +465,10 @@
   }
 
   function open(opts) {
-    if (isOpen) return;
+    if (isOpen) {
+      if (opts && opts.intent === 'brief') startBrief();
+      return;
+    }
     isOpen = true;
     dock = opts && opts.dock;
     trigger = opts && opts.trigger;
@@ -420,20 +489,38 @@
       if (session.messages.length) {
         greet.style.display = 'none';
         renderHistory();
+        setChips(chipsFor(readContext()));
         if (session.art) {
           showArtefact(session.art);
           chBtns[3].disabled = false;
           setStatus('waiting on you', 'ready');
         }
       } else if (session.greeted) {
-        greetVis.textContent = GREETING;
-        greetSr.textContent = GREETING;
+        var g2 = greetingFor(readContext());
+        greetVis.textContent = g2;
+        greetSr.textContent = g2;
+        setChips(chipsFor(readContext()));
       } else {
         session.greeted = true;
-        typeInto(greetVis, GREETING, 28).then(function () {
-          greetSr.textContent = GREETING;
+        var ctx = readContext();
+        var g = greetingFor(ctx);
+        setChips(chipsFor(ctx));
+        typeInto(greetVis, g, 28).then(function () {
+          greetSr.textContent = g;
           saveSession();
         });
+      }
+
+      var shared = sharedArtefact();
+      if (shared) {
+        greet.style.display = 'none';
+        if (!log.children.length) {
+          addLine('marvin', 'This is the brief you were sent. Ask me anything about it.', true);
+        }
+        showArtefact(shared);
+        chBtns[3].disabled = false;
+        setChannel(3, true);
+        setStatus('shared brief', 'ready');
       }
 
       setTimeout(function () {
@@ -446,6 +533,9 @@
         mind = m;
         m.attach(mindApi);
         syncVoice();
+        if (opts && opts.intent === 'brief') {
+          setTimeout(function () { startBrief(); }, reduce ? 80 : 600);
+        }
         /* ?reel=1 plays one full mission, for reviewing the experience */
         if (/[?&]reel=1/.test(location.search)) {
           session.messages = [];
@@ -623,7 +713,16 @@
       : tone === 'ask' ? 'asking'
       : tone === 'done' ? 'done'
       : tone === 'ready' ? 'ready' : 'idle';
+    if (skipBtn) skipBtn.hidden = !(busy && mind && mind.skip && tone === 'work');
+    if (progressEl && (tone === 'done' || tone === 'idle')) progressEl.hidden = true;
     overlay.classList.toggle('is-thinking', tone === 'work' || tone === 'ask');
+  }
+
+  function setProgress(done, total) {
+    if (!total || total < 2) { progressEl.hidden = true; progressEl.textContent = ''; return; }
+    var pct = Math.min(100, Math.round(done / Math.max(total, done) * 100));
+    progressEl.textContent = 'requirements ' + pct + '% clear';
+    progressEl.hidden = false;
   }
 
   function setSignal(level, note) {
@@ -729,7 +828,8 @@
       var d = el('details', 'src');
       d.setAttribute('data-verdict', src.verdict);
       var sum = el('summary', 'src__sum');
-      var dom = el('span', 'src__d'); dom.textContent = src.domain;
+      var dom = el('span', 'src__d');
+      dom.textContent = src.domain + (src.date ? ' \u00b7 ' + src.date : '');
       var v = el('span', 'src__v'); v.textContent = src.verdict === 'rejected' ? 'rejected' : 'used';
       var t = el('span', 'src__t'); t.textContent = src.title;
       sum.appendChild(dom); sum.appendChild(t); sum.appendChild(v);
@@ -746,6 +846,12 @@
       d.appendChild(bodyEl);
       s.appendChild(d);
       if (i === 0) d.open = false;
+    },
+    note: function (text) {
+      var s = traceSec('sources', 'Sources');
+      var n = s.querySelector('.tr__note');
+      if (!n) { n = el('p', 'tr__note'); s.appendChild(n); }
+      n.textContent = text;
     },
     check: function (c, i) {
       var s = traceSec('checks', 'Checks');
@@ -794,8 +900,82 @@
   };
 
   /* ---- the artefact ---- */
+  function b64encode(str) {
+    return btoa(unescape(encodeURIComponent(str))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function b64decode(str) {
+    var b = str.replace(/-/g, '+').replace(/_/g, '/');
+    while (b.length % 4) b += '=';
+    return decodeURIComponent(escape(atob(b)));
+  }
+  function encodeArtefact(a) {
+    try { return b64encode(JSON.stringify(a)); } catch (e) { return ''; }
+  }
+  function sharedArtefact() {
+    try {
+      var m = new URLSearchParams(location.hash.replace(/^#/, '')).get('m');
+      if (!m) return null;
+      var a = JSON.parse(b64decode(m));
+      return a && a.title ? a : null;
+    } catch (e) { return null; }
+  }
+
+  /* print the artefact alone, on white, without the CRT around it */
+  function printProposal() {
+    var host = document.getElementById('mvPrint');
+    if (!host) { host = el('div'); host.id = 'mvPrint'; document.body.appendChild(host); }
+    host.textContent = '';
+    var head = el('header', 'mpp__head');
+    head.appendChild(el('p', 'mpp__brand', 'Minsky'));
+    head.appendChild(el('p', 'mpp__meta', 'Project brief \u00b7 ' + new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })));
+    host.appendChild(head);
+    var src = resultScroll.querySelector('.ar');
+    if (src) {
+      var clone = src.cloneNode(true);
+      var drop = clone.querySelectorAll('.ar__lead, .ar__act, .ar__print');
+      for (var i = 0; i < drop.length; i++) drop[i].parentNode.removeChild(drop[i]);
+      host.appendChild(clone);
+    }
+    host.appendChild(el('p', 'mpp__foot', 'Minsky \u00b7 hello@minsky.in \u00b7 minsky.in'));
+    window.print();
+  }
+
   function toMarkdown(a) {
     var out = ['# ' + a.title, '', a.verdict, ''];
+    if (a.estimate) {
+      out.push('## Estimate', '');
+      out.push(weeksText(a.estimate.weeks) + ' \u00b7 ' + a.estimate.confidence + ' confidence');
+      out.push('');
+      out.push('- Team: ' + a.estimate.team);
+      out.push('- Cost: ' + money(a.estimate.cost));
+      out.push('- Depends on: ' + a.estimate.depends.join('; '));
+      out.push('');
+    }
+    if (a.options && a.options.length) {
+      out.push('## Three ways', '');
+      out.push('| Option | Weeks | Cost |');
+      out.push('|---|---|---|');
+      a.options.forEach(function (o) {
+        out.push('| ' + o.name + ' | ' + weeksText(o.weeks) + ' | ' + money(o.cost) + ' |');
+      });
+      out.push('');
+    }
+    if (a.fit) {
+      out.push('## Fit', '', a.fit.say);
+      if (a.fit.body) out.push('', a.fit.body);
+      out.push('');
+    }
+    if (a.roi) {
+      out.push('## Payback', '');
+      out.push('About ' + a.roi.saved + ' hours a week saved; pays for itself in roughly ' +
+        a.roi.payback[0] + '\u2013' + a.roi.payback[1] + ' months.');
+      out.push('');
+    }
+    if (a.assumptions && a.assumptions.length) {
+      out.push('## Assumptions', '');
+      a.assumptions.forEach(function (x) { out.push('- ' + x); });
+      out.push('');
+    }
     (a.sections || []).forEach(function (s) {
       out.push('## ' + s.h, '');
       if (s.kind === 'steps') {
@@ -811,6 +991,18 @@
       }
       out.push('');
     });
+    if (a.scope) {
+      out.push('## Scope', '');
+      out.push('- Must: ' + a.scope.must.join('; '));
+      out.push('- Nice: ' + a.scope.nice.join('; '));
+      out.push('- Later: ' + a.scope.later.join('; '));
+      out.push('');
+    }
+    if (a.timeline && a.timeline.length) {
+      out.push('## Timeline', '');
+      a.timeline.forEach(function (p) { out.push('- ' + p.label + ': ' + p.title); });
+      out.push('');
+    }
     if (a.gaps && a.gaps.length) {
       out.push('## Open', '');
       a.gaps.forEach(function (g) { out.push('- ' + g); });
@@ -820,9 +1012,329 @@
     return out.join('\n');
   }
 
+  /* ---- conversion: a brief the visitor can send to a human ---- */
+  function saveLead(lead) {
+    try {
+      var raw = localStorage.getItem('marvin.leads.v1');
+      var arr = raw ? JSON.parse(raw) : [];
+      if (!Array.isArray(arr)) arr = [];
+      arr.unshift(lead);
+      localStorage.setItem('marvin.leads.v1', JSON.stringify(arr.slice(0, 20)));
+    } catch (e) {}
+  }
+
+  function leadText(lead) {
+    return [
+      'Name: ' + lead.name,
+      'Email: ' + lead.email,
+      'Company: ' + (lead.company || '\u2014'),
+      'Timeline: ' + lead.timeline,
+      'Next step: ' + lead.next,
+      '',
+      lead.message,
+      '',
+      '---',
+      lead.brief
+    ].join('\n');
+  }
+
+  function leadMailto(lead) {
+    return 'mailto:' + HUMAN_EMAIL + '?subject=' +
+      encodeURIComponent('Project brief \u2014 ' + (lead.company || lead.name)) +
+      '&body=' + encodeURIComponent(leadText(lead).slice(0, 6000));
+  }
+
+  function fireLead(lead, sent) {
+    try { window.dispatchEvent(new CustomEvent('marvin:lead', { detail: lead })); } catch (e) {}
+    if (window.dataLayer) window.dataLayer.push({ event: 'marvin_lead', sent: !!sent, timeline: lead.timeline, next: lead.next });
+  }
+
+  function buildLeadBlock(a) {
+    var sec = el('section', 'ar__lead');
+    var head = el('div', 'ar__lead__head');
+    head.appendChild(el('p', 'ar__lead__kicker', 'Next step'));
+    head.appendChild(el('h4', 'ar__lead__title', 'Send this brief to Minsky'));
+    sec.appendChild(head);
+    sec.appendChild(el('p', 'ar__lead__intro', 'Leave a way to reply. We will read it and come back with the one thing we would check first.'));
+
+    var form = el('form', 'lead-form');
+    form.noValidate = true;
+
+    function field(labelText, name, type, placeholder, required) {
+      var label = el('label', 'lead-field');
+      label.appendChild(el('span', 'lead-field__label', labelText + (required ? ' *' : '')));
+      var input = el('input', 'lead-field__input');
+      input.type = type; input.name = name; input.placeholder = placeholder || '';
+      if (required) input.required = true;
+      label.appendChild(input);
+      return { wrap: label, input: input };
+    }
+
+    var nameF = field('Your name', 'name', 'text', 'Ada Lovelace', true);
+    var emailF = field('Work email', 'email', 'email', 'you@company.com', true);
+    var row1 = el('div', 'lead-row');
+    row1.appendChild(nameF.wrap); row1.appendChild(emailF.wrap);
+    form.appendChild(row1);
+
+    var companyF = field('Company', 'company', 'text', 'Optional');
+    form.appendChild(companyF.wrap);
+
+    var msgWrap = el('label', 'lead-field');
+    msgWrap.appendChild(el('span', 'lead-field__label', 'What should we look at first?'));
+    var msg = el('textarea', 'lead-field__input lead-field__textarea');
+    msg.name = 'message';
+    msg.value = 'I want to talk about ' + a.title + '.';
+    msgWrap.appendChild(msg);
+    form.appendChild(msgWrap);
+
+    function select(labelText, options) {
+      var wrap = el('label', 'lead-field');
+      wrap.appendChild(el('span', 'lead-field__label', labelText));
+      var sel = el('select', 'lead-field__input');
+      options.forEach(function (o) { var op = el('option', null, o); op.value = o; sel.appendChild(op); });
+      wrap.appendChild(sel);
+      return { wrap: wrap, input: sel };
+    }
+
+    var whenF = select('Timeline', ['This month', 'This quarter', 'Just exploring']);
+    var nextF = select('Next step', ['Email me', '20-minute call']);
+    var row2 = el('div', 'lead-row');
+    row2.appendChild(whenF.wrap); row2.appendChild(nextF.wrap);
+    form.appendChild(row2);
+
+    var consent = el('label', 'lead-consent');
+    var cb = el('input');
+    cb.type = 'checkbox'; cb.name = 'consent';
+    consent.appendChild(cb);
+    consent.appendChild(el('span', null, 'Minsky can reply to this email about the brief.'));
+    form.appendChild(consent);
+
+    var submit = el('button', 'ar__btn lead-submit', 'Send brief');
+    submit.type = 'submit';
+    var err = el('p', 'lead-error');
+    err.hidden = true;
+    form.appendChild(submit);
+    form.appendChild(err);
+    sec.appendChild(form);
+
+    var success = el('div', 'lead-success');
+    success.hidden = true;
+    sec.appendChild(success);
+
+    function fail(text) {
+      err.textContent = text;
+      err.hidden = false;
+      submit.disabled = false;
+      submit.textContent = 'Send brief';
+    }
+
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      err.hidden = true;
+      var lead = {
+        id: 'lead_' + Date.now().toString(36),
+        name: nameF.input.value.trim(),
+        email: emailF.input.value.trim(),
+        company: companyF.input.value.trim(),
+        message: msg.value.trim(),
+        timeline: whenF.input.value,
+        next: nextF.input.value,
+        brief: toMarkdown(a),
+        page: readContext(),
+        ts: new Date().toISOString()
+      };
+      if (!lead.name) return fail('Please add your name.');
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(lead.email)) return fail('That email does not look right.');
+      if (!cb.checked) return fail('Please confirm we can reply by email.');
+
+      submit.disabled = true;
+      submit.textContent = 'Sending\u2026';
+      saveLead(lead);
+
+      function finish(sent) {
+        form.hidden = true;
+        success.hidden = false;
+        success.textContent = '';
+        success.appendChild(el('h4', null, sent ? 'Brief sent' : 'Brief ready'));
+        success.appendChild(el('p', 'lead-success__text', sent
+          ? 'Minsky has the brief. We will reply by email.'
+          : 'Open the email draft to send it, or copy the brief into your own mail.'));
+        var mail = el('a', 'ar__btn', 'Open email draft');
+        mail.href = leadMailto(lead);
+        var copy = el('button', 'ar__btn', 'Copy brief');
+        copy.type = 'button';
+        copy.addEventListener('click', function () {
+          var md = leadText(lead);
+          var done = function () { copy.textContent = 'Copied'; setTimeout(function () { copy.textContent = 'Copy brief'; }, 1600); };
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(md).then(done, done);
+          else done();
+        });
+        success.appendChild(mail);
+        success.appendChild(copy);
+        success.appendChild(el('p', 'lead-note', 'Or email ' + HUMAN_EMAIL + ' directly.'));
+        fireLead(lead, sent);
+      }
+
+      if (LEAD_ENDPOINT) {
+        var ctl = typeof AbortController === 'function' ? new AbortController() : null;
+        var timer = ctl ? setTimeout(function () { ctl.abort(); }, 25000) : 0;
+        fetch(LEAD_ENDPOINT, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(lead),
+          signal: ctl ? ctl.signal : undefined
+        }).then(function (res) {
+          clearTimeout(timer);
+          finish(!!res.ok);
+        }).catch(function () {
+          clearTimeout(timer);
+          finish(false);
+        });
+      } else {
+        finish(false);
+      }
+    });
+
+    return sec;
+  }
+
+  function openLead(a) {
+    var art = a || session.art;
+    if (!art) { startBrief(); return; }
+    setChannel(3, true);
+    var block = resultScroll.querySelector('.ar__lead');
+    if (!block) {
+      var host = resultScroll.querySelector('.ar');
+      if (host) { block = buildLeadBlock(art); host.appendChild(block); }
+    }
+    if (!block) return;
+    block.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
+    var first = block.querySelector('input');
+    if (first) setTimeout(function () { first.focus({ preventScroll: true }); }, reduce ? 0 : 320);
+  }
+
+  function startBrief() {
+    if (!isOpen || busy) return;
+    try { window.dispatchEvent(new CustomEvent('marvin:brief_started')); } catch (e) {}
+    send('Start a project');
+  }
+
+  /* ---- the visual blocks: numbers first, then the words ---- */
+  function inr(n) {
+    if (n >= 100000) return '\u20b9' + (n / 100000).toFixed(1) + 'L';
+    if (n >= 1000) return '\u20b9' + Math.round(n / 1000) + 'k';
+    return '\u20b9' + Math.round(n);
+  }
+  function money(pair) {
+    return pair[0] === pair[1] ? inr(pair[0]) : inr(pair[0]) + ' \u2013 ' + inr(pair[1]);
+  }
+  function weeksText(pair) {
+    if (pair[0] === pair[1]) return pair[0] + (pair[0] === 1 ? ' week' : ' weeks');
+    return pair[0] + '\u2013' + pair[1] + ' weeks';
+  }
+
+  function buildEstimate(e) {
+    var sec = el('section', 'ar__est');
+    var head = el('div', 'ar__est__head');
+    head.appendChild(el('p', 'ar__est__k', 'Estimate'));
+    head.appendChild(el('span', 'ar__est__conf', e.confidence + ' confidence'));
+    sec.appendChild(head);
+    var range = el('p', 'ar__est__range');
+    range.appendChild(document.createTextNode(e.weeks[0] === e.weeks[1] ? String(e.weeks[0]) : e.weeks[0] + '\u2013' + e.weeks[1]));
+    range.appendChild(el('span', 'ar__est__unit', ' weeks'));
+    sec.appendChild(range);
+    var grid = el('dl', 'ar__est__grid');
+    function cell(k, v) {
+      var w = el('div');
+      w.appendChild(el('dt', null, k));
+      w.appendChild(el('dd', null, v));
+      grid.appendChild(w);
+    }
+    cell('Team', e.team);
+    cell('Cost', money(e.cost));
+    sec.appendChild(grid);
+    if (e.depends && e.depends.length) {
+      sec.appendChild(el('p', 'ar__est__dep', 'Depends on: ' + e.depends.join(' \u00b7 ')));
+    }
+    if (e.illustrative) {
+      sec.appendChild(el('p', 'ar__note', 'Illustrative range from our rate card. We confirm it on the call before quoting.'));
+    }
+    return sec;
+  }
+
+  function buildOptions(list) {
+    var sec = el('section', 'ar__opts');
+    sec.appendChild(el('h4', null, 'Three ways'));
+    var grid = el('div', 'ar__opts__grid');
+    list.forEach(function (o) {
+      var card = el('article', 'ar__opt' + (o.tag === 'recommended' ? ' is-rec' : ''));
+      if (o.tag) card.appendChild(el('p', 'ar__opt__tag', o.tag));
+      card.appendChild(el('h5', 'ar__opt__t', o.name));
+      card.appendChild(el('p', 'ar__opt__meta', weeksText(o.weeks) + ' \u00b7 ' + money(o.cost)));
+      card.appendChild(el('p', 'ar__opt__sum', o.summary));
+      grid.appendChild(card);
+    });
+    sec.appendChild(grid);
+    return sec;
+  }
+
+  function buildScope(s) {
+    var sec = el('section', 'ar__scope');
+    sec.appendChild(el('h4', null, 'Scope'));
+    var grid = el('div', 'ar__scope__grid');
+    [['Must', s.must], ['Nice', s.nice], ['Later', s.later]].forEach(function (pair) {
+      var col = el('div', 'ar__scope__col');
+      col.appendChild(el('h5', null, pair[0]));
+      var ul = el('ul');
+      pair[1].forEach(function (x) { ul.appendChild(el('li', null, x)); });
+      col.appendChild(ul);
+      grid.appendChild(col);
+    });
+    sec.appendChild(grid);
+    return sec;
+  }
+
+  function buildTimeline(tl) {
+    var sec = el('section', 'ar__tl');
+    sec.appendChild(el('h4', null, 'Timeline'));
+    var ol = el('ol', 'ar__tl__list');
+    tl.forEach(function (p) {
+      var li = el('li');
+      li.appendChild(el('span', 'ar__tl__w', p.label));
+      li.appendChild(el('span', 'ar__tl__t', p.title));
+      ol.appendChild(li);
+    });
+    sec.appendChild(ol);
+    return sec;
+  }
+
+  function buildFit(f) {
+    var sec = el('section', 'ar__fit');
+    sec.appendChild(el('p', 'ar__fit__say', f.say));
+    if (f.title) sec.appendChild(el('h5', null, f.title));
+    if (f.body) sec.appendChild(el('p', 'ar__fit__body', f.body));
+    if (f.weeks) sec.appendChild(el('p', 'ar__fit__meta', weeksText(f.weeks) + ' \u00b7 ' + money(f.cost)));
+    return sec;
+  }
+
+  function buildRoi(r) {
+    var sec = el('section', 'ar__roi');
+    sec.appendChild(el('h4', null, 'Payback'));
+    sec.appendChild(el('p', 'ar__roi__body',
+      'If this takes about ' + r.hours + ' hours a week today, a 70% cut saves roughly ' + r.saved +
+      ' hours a week. At an assumed ' + inr(r.rate) + '/hour that is about ' + inr(r.monthly) +
+      ' a month of time, so the build pays for itself in about ' + r.payback[0] + '\u2013' + r.payback[1] + ' months.'));
+    return sec;
+  }
+
   function showArtefact(a, focus) {
     resultScroll.textContent = '';
     var art = el('article', 'ar');
+
+    var phead = el('header', 'ar__print');
+    phead.appendChild(el('p', 'ar__print__brand', 'Minsky'));
+    phead.appendChild(el('p', 'ar__print__meta', 'Project brief \u00b7 ' + new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })));
+    art.appendChild(phead);
 
     var hd = el('header', 'ar__head');
     hd.appendChild(el('p', 'ar__kicker', 'Deliverable'));
@@ -837,6 +1349,22 @@
 
     var v = el('p', 'ar__verdict'); v.textContent = a.verdict;
     art.appendChild(v);
+
+    if (a.fit) art.appendChild(buildFit(a.fit));
+    if (a.estimate) art.appendChild(buildEstimate(a.estimate));
+    if (a.options && a.options.length) art.appendChild(buildOptions(a.options));
+    if (a.scope) art.appendChild(buildScope(a.scope));
+    if (a.timeline && a.timeline.length) art.appendChild(buildTimeline(a.timeline));
+    if (a.roi) art.appendChild(buildRoi(a.roi));
+
+    if (a.assumptions && a.assumptions.length) {
+      var as = el('section', 'ar__gaps ar__assume');
+      as.appendChild(el('h4', null, 'Assumptions'));
+      var aul = el('ul');
+      a.assumptions.forEach(function (x) { var li = el('li'); li.textContent = x; aul.appendChild(li); });
+      as.appendChild(aul);
+      art.appendChild(as);
+    }
 
     (a.sections || []).forEach(function (s) {
       var sec = el('section', 'ar__sec');
@@ -897,6 +1425,8 @@
       art.appendChild(gs);
     }
 
+    if (a.lead) art.appendChild(buildLeadBlock(a));
+
     var act = el('footer', 'ar__act');
     var copy = el('button', 'ar__btn', 'Copy');
     copy.type = 'button';
@@ -919,11 +1449,24 @@
       setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
     });
 
-    var mail = el('a', 'ar__btn', 'Send to a human');
-    mail.href = 'mailto:hello@minsky.in?subject=' + encodeURIComponent('Marvin — ' + a.title) +
-      '&body=' + encodeURIComponent(toMarkdown(a).slice(0, 1800));
+    var linkBtn = el('button', 'ar__btn', 'Copy link');
+    linkBtn.type = 'button';
+    linkBtn.addEventListener('click', function () {
+      var url = location.origin + location.pathname + '#m=' + encodeArtefact(a);
+      var done = function () { linkBtn.textContent = 'Link copied'; setTimeout(function () { linkBtn.textContent = 'Copy link'; }, 1600); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, done);
+      else done();
+    });
 
-    act.appendChild(copy); act.appendChild(dl); act.appendChild(mail);
+    var printBtn = el('button', 'ar__btn', 'Print / PDF');
+    printBtn.type = 'button';
+    printBtn.addEventListener('click', printProposal);
+
+    var send = el('button', 'ar__btn ar__btn--primary', 'Send this brief');
+    send.type = 'button';
+    send.addEventListener('click', function () { openLead(a); });
+
+    act.appendChild(copy); act.appendChild(dl); act.appendChild(linkBtn); act.appendChild(printBtn); act.appendChild(send);
     art.appendChild(act);
 
     resultScroll.appendChild(art);
@@ -1100,6 +1643,7 @@
       });
     },
     status: setStatus,
+    progress: setProgress,
     signal: setSignal,
     channel: function (n) { if (!pinned) setChannel(n, false); },
     portrait: portrait,
@@ -1123,12 +1667,12 @@
       if (!document.querySelector('link[data-marvin-mind]')) {
         var l = document.createElement('link');
         l.rel = 'stylesheet';
-        l.href = 'marvin-mind.css?v=8';
+        l.href = 'marvin-mind.css?v=10';
         l.setAttribute('data-marvin-mind', '');
         document.head.appendChild(l);
       }
       var s = document.createElement('script');
-      s.src = 'marvin-mind.js?v=14';
+      s.src = 'marvin-mind.js?v=20';
       s.async = true;
       s.onload = function () {
         if (window.__marvinMind) resolve(window.__marvinMind);
@@ -1160,6 +1704,8 @@
   function endTurn() {
     busy = false;
     sendBtn.disabled = false;
+    log.setAttribute('aria-busy', 'false');
+    skipBtn.hidden = true;
     if (isOpen) input.focus({ preventScroll: true });
   }
 
@@ -1170,6 +1716,7 @@
     /* talking over him stops him — that is the whole point of a voice */
     if (mind) mind.cancel();
 
+    setProgress(0, 0);
     input.value = '';
     placeCaret();
     chips.classList.add('is-gone');
@@ -1186,11 +1733,13 @@
 
     busy = true;
     sendBtn.disabled = true;
+    log.setAttribute('aria-busy', 'true');
+    skipBtn.hidden = !(mind && mind.skip);
 
     if (mind) {
       var mine = ++turnId;
-      mind.handle(text).then(function () { if (mine === turnId) endTurn(); },
-                            function () { if (mine === turnId) endTurn(); });
+      mind.handle(text, readContext()).then(function () { if (mine === turnId) endTurn(); },
+                                           function () { if (mine === turnId) endTurn(); });
       return;
     }
 
@@ -1241,6 +1790,8 @@
       saveSession();
       busy = false;
       sendBtn.disabled = false;
+      log.setAttribute('aria-busy', 'false');
+      skipBtn.hidden = true;
       scrollEnd();
       if (isOpen) input.focus({ preventScroll: true });
     }
@@ -1250,7 +1801,10 @@
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         messages: apiMessages(),
-        context: { turn: session.messages.filter(function (m) { return m.role === 'user'; }).length }
+        context: {
+          turn: session.messages.filter(function (m) { return m.role === 'user'; }).length,
+          page: readContext()
+        }
       })
     }).then(function (res) {
       if (!res.ok || !res.body) throw new Error('endpoint ' + res.status);
@@ -1534,6 +2088,8 @@
   window.__marvinPanel = {
     open: open,
     close: close,
-    isOpen: function () { return isOpen; }
+    isOpen: function () { return isOpen; },
+    startBrief: startBrief,
+    lead: openLead
   };
 })();

@@ -6,8 +6,8 @@
 (function () {
   if (window.__marvin) return;
 
-  var PANEL_CSS = 'marvin-panel.css?v=44';
-  var PANEL_JS = 'marvin-panel.js?v=45';
+  var PANEL_CSS = 'marvin-panel.css?v=46';
+  var PANEL_JS = 'marvin-panel.js?v=55';
 
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -216,7 +216,8 @@
     'Nine tabs open? I can fix that.',
     'Where does the work pile up?',
     'I run on curiosity and heat.',
-    'Say the messy part out loud.'
+    'Say the messy part out loud.',
+    'Many small minds. One desk. The call is human.'
   ];
 
   /* dealt from a shuffled bag so no line repeats until all are used */
@@ -413,11 +414,11 @@
     return panelPromise;
   }
 
-  function open() {
+  function open(opts) {
     hide();
     emote('happy', 1000);
     loadPanel().then(function (panel) {
-      panel.open({ dock: dock, trigger: btn });
+      panel.open({ dock: dock, trigger: btn, intent: opts && opts.intent });
     }).catch(function () {
       /* if the chunk cannot load, stay idle rather than showing a dead panel */
     });

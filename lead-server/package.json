@@ -1,0 +1,7 @@
+{
+  "name": "minsky-lead-server",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=18" },
+  "scripts": { "start": "node lead-server.mjs" }
+}
