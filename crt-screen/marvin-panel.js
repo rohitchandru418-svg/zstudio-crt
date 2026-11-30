@@ -17,6 +17,17 @@
   var LEAD_ENDPOINT = /(^|\.)onrender\.com$/.test(location.hostname)
     ? 'https://minsky-leads.onrender.com/api/lead'
     : '/api/lead';
+
+  /* the lead service sleeps when idle; wake it while the visitor answers,
+     so the submit lands on a warm instance */
+  var warmedAt = 0;
+  function warmLeads() {
+    if (!LEAD_ENDPOINT || Date.now() - warmedAt < 60000) return;
+    warmedAt = Date.now();
+    try {
+      fetch(LEAD_ENDPOINT.replace(/\/api\/lead$/, '/healthz'), { mode: 'cors' }).catch(function () {});
+    } catch (e) {}
+  }
   var ENDPOINT = '/api/marvin';
 
   /* the landing page publishes which print is open and what is in the
@@ -1199,6 +1210,7 @@
   }
 
   function openLead(a) {
+    warmLeads();
     var art = a || session.art;
     if (!art) { startBrief(); return; }
     setChannel(3, true);
@@ -1214,6 +1226,7 @@
   }
 
   function startBrief() {
+    warmLeads();
     if (!isOpen || busy) return;
     try { window.dispatchEvent(new CustomEvent('marvin:brief_started')); } catch (e) {}
     send('Start a project');
