@@ -7,3 +7,15 @@ services:
       - path: /*
         name: X-Content-Type-Options
         value: nosniff
+
+  - type: web
+    name: minsky-leads
+    runtime: node
+    rootDir: lead-server
+    buildCommand: npm install
+    startCommand: npm start
+    plan: free
+    healthCheckPath: /healthz
+    envVars:
+      - key: CORS_ORIGIN
+        value: https://zstudio-crt.onrender.com
