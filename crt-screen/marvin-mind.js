@@ -122,9 +122,10 @@
       (function next() {
         if (!speaking) return;
         var shape = shapeFor(chars[i]);
-        var energy = (shape === 'mm' || shape === 'fv')
-          ? 0.42
-          : 0.66 + 0.3 * ((i * 3) % 5) / 4;
+        var energy = shape === 'mm' ? 0.18
+          : shape === 'fv' ? 0.3
+          : shape === 'nn' ? 0.52
+          : 0.7 + 0.28 * ((i * 3) % 5) / 4;
         tick(energy, shape);
         i += 1;
         if (i < chars.length) visTimer = setTimeout(next, step);

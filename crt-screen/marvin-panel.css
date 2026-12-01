@@ -275,20 +275,10 @@
   68%      { transform: translateY(calc(var(--voice, 0) * -1.1px)) rotate(calc(var(--voice, 0) * .45deg)); }
 }
 
-.mv-face::after {
-  content: "";
-  position: absolute;
-  inset: -5px;
-  border-radius: 50%;
-  pointer-events: none;
-}
-.mv-face { position: relative; }
-.mv-panel.is-thinking .mv-face::after,
-.mv-panel.is-speaking .mv-face::after { animation: mv-face-ring 1.6s ease-out infinite; }
-@keyframes mv-face-ring {
-  0% { box-shadow: 0 0 0 0 rgb(255 154 60 / .42); }
-  100% { box-shadow: 0 0 0 14px rgb(255 154 60 / 0); }
-}
+/* the ring is an SVG stroke on the face, so it always paints above the
+   case; the panel starts it while he thinks or speaks */
+.mv-panel.is-thinking .m-ring,
+.mv-panel.is-speaking .m-ring { animation: m-ring 1.6s ease-out infinite; }
 
 .mv-head__name {
   font-size: var(--fs-xs);
@@ -903,8 +893,8 @@
   .mv-typing i { animation: none; opacity: .7; }
   .mv-face .marvin__body[data-emote] { animation: none; }
   .mv-face { animation: none; }
-  .mv-panel.is-thinking .mv-face::after,
-  .mv-panel.is-speaking .mv-face::after { animation: none; }
+  .mv-panel.is-thinking .m-ring,
+  .mv-panel.is-speaking .m-ring { animation: none; }
 }
 
 /* the collapse line, and the scroll lock */
@@ -1206,29 +1196,6 @@ html[data-layout="side"] .mv-close kbd { font-size: 11px; }
    channel tune: the panes roll like a CRT changing channel,
    with a bright line sweeping the glass and a lock on the tab
    ------------------------------------------------------------ */
-.mv-pane.is-on { z-index: 1; }
-.mv-pane.is-leaving { z-index: 2; }
-
-.mv-body.is-tuning::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  height: 2px;
-  z-index: 4;
-  pointer-events: none;
-  background: linear-gradient(90deg, transparent, rgb(255 246 230 / .85), transparent);
-  box-shadow: 0 0 14px rgb(255 214 170 / .8);
-  animation: mv-tune-line .44s cubic-bezier(.3, 0, .2, 1);
-}
-
-@keyframes mv-tune-line {
-  0%   { top: 0; opacity: 0; }
-  12%  { opacity: 1; }
-  100% { top: calc(100% - 2px); opacity: 0; }
-}
-
 .mv-ch { position: relative; }
 .mv-ch::after {
   content: "";
@@ -1246,16 +1213,35 @@ html[data-layout="side"] .mv-close kbd { font-size: 11px; }
 .mv-ch[aria-selected="true"]::after { transform: scaleX(1); }
 .mv-ch:disabled::after { opacity: .15; }
 
-.mv-panel.is-tuning .mv-ch[aria-selected="true"] { animation: mv-ch-lock .44s ease; }
-@keyframes mv-ch-lock {
-  0%   { opacity: .35; transform: translateY(1px); }
-  100% { opacity: 1; transform: none; }
-}
 
 /* the head moves on the voice level, not on a fixed loop */
 .mv-face { transform-origin: 50% 60%; animation: mv-face-sway 2.7s ease-in-out infinite; }
 @keyframes mv-face-sway {
-  0%, 100% { transform: rotate(0deg) translateX(0); }
-  38%      { transform: rotate(calc(var(--voice, 0) * .8deg)) translateX(calc(var(--voice, 0) * .6px)); }
-  72%      { transform: rotate(calc(var(--voice, 0) * -.5deg)) translateX(calc(var(--voice, 0) * -.4px)); }
+  0%, 100% { transform: rotate(-.25deg) translateX(0); }
+  38%      { transform: rotate(calc(.35deg + var(--voice, 0) * .6deg)) translateX(calc(var(--voice, 0) * .6px)); }
+  72%      { transform: rotate(calc(-.2deg - var(--voice, 0) * .4deg)) translateX(calc(var(--voice, 0) * -.4px)); }
+}
+
+/* reset the transcript without closing the panel */
+.mv-newchat {
+  flex: 0 0 auto;
+  min-height: var(--tap);
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--text-3);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--fs-xs);
+  letter-spacing: var(--track-wide);
+  text-transform: uppercase;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.mv-newchat:hover,
+.mv-newchat:focus-visible { color: #efe8dc; }
+
+/* the reset sits under the channels when the bar is too narrow for one row */
+@media (max-width: 360px) {
+  .mv-bar { flex-wrap: wrap; row-gap: 2px; }
+  .mv-newchat { margin-left: auto; }
 }

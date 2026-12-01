@@ -6,7 +6,7 @@
 (function () {
   if (window.__marvinPanel) return;
 
-  var STORE = 'marvin.session.v1';
+  var STORE = 'marvin.session.v2';
   var GREETING = "Hi. I'm Marvin. Tell me what you're trying to build \u2014 or what's slowing your team down.";
   var CHIPS = ['Start a project', 'Quotes take a week', 'Inbox is the queue', 'Reporting is manual'];
   var HUMAN_EMAIL = 'hello@minsky.in';
@@ -83,6 +83,8 @@
 
   function loadSession() {
     try {
+      /* the v1 transcript was saved before the pane reset; drop it once */
+      sessionStorage.removeItem('marvin.session.v1');
       var raw = sessionStorage.getItem(STORE);
       if (!raw) return;
       var s = JSON.parse(raw);
@@ -148,6 +150,11 @@
 
   var bar = el('div', 'mv-bar');
   bar.appendChild(channels);
+  var newChat = el('button', 'mv-newchat', 'New chat');
+  newChat.type = 'button';
+  newChat.setAttribute('aria-label', 'Start a new chat');
+  newChat.addEventListener('click', function () { resetChat(); });
+  bar.appendChild(newChat);
 
   /* a dedicated exit for touch, where the footer close is far */
   var headClose = el('button', 'mv-head__close');
@@ -773,35 +780,35 @@
   var portraitTimer = 0;
   var mind = null;
   var shownPane = talk;
+  var visiblePane = talk;
   var tuneToken = 0;
   var tuneAnims = [];
 
   function paneFor(n) { return n === 2 ? work : n === 3 ? result : talk; }
 
+  function showPane(p) {
+    visiblePane = p;
+    [talk, work, result].forEach(function (x) {
+      x.classList.toggle('is-on', x === p);
+      x.setAttribute('aria-hidden', x === p ? 'false' : 'true');
+    });
+  }
+
   function stopTune() {
     tuneToken += 1;
     tuneAnims.forEach(function (a) { try { a.cancel(); } catch (e) {} });
     tuneAnims = [];
-    body.classList.remove('is-tuning');
-    panel.classList.remove('is-tuning');
-    [talk, work, result].forEach(function (p) {
-      p.classList.remove('is-leaving');
-      p.style.opacity = '';
-      p.style.transform = '';
-      p.style.filter = '';
-      p.style.pointerEvents = '';
-      p.setAttribute('aria-hidden', p === shownPane ? 'false' : 'true');
-    });
+    body.style.opacity = '';
+    showPane(visiblePane);
   }
 
-  /* a channel change is a tune, not a swap: the old pane rolls into a
-     line while the new one scans in, and a bright line sweeps the glass */
+  /* one clean dissolve: the glass dims, the pane swaps behind the dark,
+     then it comes back up — the two panes never show at the same time */
   function setChannel(n, manual) {
     if (manual && n === 1) pinned = true;
     if (n === channelNow && !manual) return;
     channelNow = n;
     var next = paneFor(n);
-    var prev = shownPane;
 
     Object.keys(chBtns).forEach(function (k) {
       chBtns[k].setAttribute('aria-selected', +k === n ? 'true' : 'false');
@@ -809,54 +816,35 @@
     if (n >= 2) chBtns[2].disabled = false;
     if (n >= 3) chBtns[3].disabled = false;
 
-    if (next === prev) return;
+    if (next === visiblePane && next === shownPane) return;
 
     stopTune();
     var token = tuneToken;
     shownPane = next;
-    next.classList.add('is-on');
-    next.setAttribute('aria-hidden', 'false');
-    prev.setAttribute('aria-hidden', 'true');
-    prev.classList.add('is-leaving');
-    prev.style.pointerEvents = 'none';
 
     if (n === 2) workScroll.scrollTop = workScroll.scrollHeight;
 
-    if (reduce || !next.animate) {
-      prev.classList.remove('is-on', 'is-leaving');
-      prev.style.pointerEvents = '';
-      return;
-    }
+    if (reduce || !body.animate) { showPane(next); return; }
 
-    body.classList.add('is-tuning');
-    panel.classList.add('is-tuning');
+    var out = body.animate([
+      { opacity: 1 },
+      { opacity: 0 }
+    ], { duration: 120, easing: 'ease-out', fill: 'forwards' });
+    tuneAnims = [out];
 
-    var inAnim = next.animate([
-      { opacity: 0, transform: 'scaleY(.05)', filter: 'brightness(2.8) blur(1.2px)' },
-      { opacity: .55, transform: 'scaleY(.42)', filter: 'brightness(1.7) blur(.4px)', offset: .34 },
-      { opacity: 1, transform: 'scaleY(1)', filter: 'brightness(1) blur(0)' }
-    ], { duration: 430, easing: 'cubic-bezier(.16,1,.3,1)' });
-
-    var outAnim = prev.animate([
-      { opacity: 1, transform: 'scaleY(1)', filter: 'brightness(1)' },
-      { opacity: .35, transform: 'scaleY(.35)', filter: 'brightness(2)', offset: .55 },
-      { opacity: 0, transform: 'scaleY(.02)', filter: 'brightness(2.6)' }
-    ], { duration: 250, easing: 'cubic-bezier(.4,0,.7,1)', fill: 'forwards' });
-
-    tuneAnims = [inAnim, outAnim];
-
-    outAnim.finished.then(function () {
+    out.finished.then(function () {
       if (token !== tuneToken) return;
-      prev.classList.remove('is-on', 'is-leaving');
-      prev.style.pointerEvents = '';
-      outAnim.cancel();
-    }).catch(function () {});
-
-    inAnim.finished.then(function () {
-      if (token !== tuneToken) return;
-      body.classList.remove('is-tuning');
-      panel.classList.remove('is-tuning');
-      inAnim.cancel();
+      showPane(next);
+      var inAnim = body.animate([
+        { opacity: 0 },
+        { opacity: 1 }
+      ], { duration: 200, easing: 'cubic-bezier(.2, .7, .2, 1)' });
+      tuneAnims = [inAnim];
+      inAnim.finished.then(function () {
+        if (token !== tuneToken) return;
+        body.style.opacity = '';
+        inAnim.cancel();
+      }).catch(function () {});
     }).catch(function () {});
   }
 
@@ -904,14 +892,36 @@
     }
   }
 
-  var mouthEl = null;
+  var voiceEl = null;
+  var WAVE_FREQ = { ah: 1, ee: 1.55, oh: .68, oo: .6, mm: .3, fv: 1.35, nn: .9 };
+  var waveSeed = Math.random() * 6.283;
+
+  /* the voice line is rebuilt from the speech level every frame: a few
+     harmonics with an envelope that dies at the edges of the glass */
+  function voiceD(level, shape, t) {
+    var x0 = 20.5, x1 = 67.5, y = 57.2, n = 22;
+    var f = WAVE_FREQ[shape] || 1;
+    var amp = level * 6.2;
+    var out = '';
+    for (var i = 0; i <= n; i += 1) {
+      var p = i / n;
+      var env = Math.sin(Math.PI * p);
+      env = env * env * (3 - 2 * env);
+      var ph = t * 9.4 * f + p * Math.PI * 5 * f + waveSeed;
+      var v = Math.sin(ph) * .62 + Math.sin(ph * 2.23 + 1.7) * .24 + Math.sin(ph * .53 + .4) * .14;
+      out += (i ? 'L' : 'M') + (x0 + (x1 - x0) * p).toFixed(2) + ' ' + (y - v * amp * env).toFixed(2);
+    }
+    return out;
+  }
 
   function mouth(v, shape) {
-    if (!mouthEl) mouthEl = faceBody.querySelector('.m-mouth');
-    if (!mouthEl) return;
+    if (!voiceEl) voiceEl = faceBody.querySelector('.m-voice');
     var e = Math.max(0, Math.min(1, v || 0));
-    mouthEl.style.setProperty('--mouth', (0.12 + e * 0.88).toFixed(3));
-    if (shape && mouthEl.getAttribute('data-viseme') !== shape) mouthEl.setAttribute('data-viseme', shape);
+    if (voiceEl) {
+      voiceEl.setAttribute('d', e > 0.015
+        ? voiceD(e, shape, performance.now() / 1000)
+        : 'M20.5 57.2L67.5 57.2');
+    }
     panel.style.setProperty('--voice', e.toFixed(3));
   }
 
@@ -923,10 +933,7 @@
     }
     if (faceBody.getAttribute('data-emote') === 'speak') faceBody.setAttribute('data-emote', '');
     panel.style.setProperty('--voice', '0');
-    if (mouthEl) {
-      mouthEl.removeAttribute('data-viseme');
-      mouthEl.style.setProperty('--mouth', '0.12');
-    }
+    if (voiceEl) voiceEl.setAttribute('d', 'M20.5 57.2L67.5 57.2');
   }
 
   /* ---- the trace ---- */
@@ -1851,7 +1858,7 @@
         document.head.appendChild(l);
       }
       var s = document.createElement('script');
-      s.src = 'marvin-mind.js?v=22';
+      s.src = 'marvin-mind.js?v=23';
       s.async = true;
       s.onload = function () {
         if (window.__marvinMind) resolve(window.__marvinMind);
@@ -1924,6 +1931,37 @@
 
     /* a beat before he answers — long enough to read as thought */
     setTimeout(function () { reply(text); }, 400 + Math.round(Math.random() * 500));
+  }
+
+  function resetChat() {
+    if (mind) mind.cancel();
+    turnId += 1;
+    busy = false;
+    sendBtn.disabled = false;
+    log.setAttribute('aria-busy', 'false');
+    skipBtn.hidden = true;
+    overlay.classList.remove('is-thinking');
+    setProgress(0, 0);
+    setSignal(null);
+    setStatus('', '');
+    session = { messages: [], lit: false, greeted: true };
+    log.textContent = '';
+    greet.style.display = '';
+    greetVis.textContent = '';
+    greetSr.textContent = '';
+    artefactClear();
+    traceReset();
+    portrait('');
+    chBtns[2].disabled = true;
+    chBtns[3].disabled = true;
+    pinned = false;
+    setChannel(1, false);
+    var ctx = readContext();
+    setChips(chipsFor(ctx));
+    var g = greetingFor(ctx);
+    typeInto(greetVis, g, 28).then(function () { greetSr.textContent = g; });
+    input.focus({ preventScroll: true });
+    placeCaret();
   }
 
   function reply() {

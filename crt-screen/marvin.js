@@ -6,8 +6,8 @@
 (function () {
   if (window.__marvin) return;
 
-  var PANEL_CSS = 'marvin-panel.css?v=67';
-  var PANEL_JS = 'marvin-panel.js?v=63';
+  var PANEL_CSS = 'marvin-panel.css?v=70';
+  var PANEL_JS = 'marvin-panel.js?v=66';
 
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -74,9 +74,9 @@
       '<ellipse cx="44" cy="80" rx="26" ry="3.4" fill="url(#mGround)"/>' +
 
       /* whip antenna with a warm tip */
-      '<circle cx="44" cy="11.6" r="5" fill="url(#mEyeGlow)" opacity=".55"/>' +
+      '<circle class="m-antenna-glow" cx="44" cy="11.6" r="5" fill="url(#mEyeGlow)" opacity=".55"/>' +
       '<line x1="44" y1="14.4" x2="44" y2="20.4" stroke="#efe8dc" stroke-opacity=".40" stroke-width="1.3" stroke-linecap="round"/>' +
-      '<circle cx="44" cy="11.6" r="1.8" fill="#ffb469"/>' +
+      '<circle class="m-antenna" cx="44" cy="11.6" r="1.8" fill="#ffb469"/>' +
 
       /* cabinet */
       '<rect x="8" y="18" width="72" height="56" rx="10" fill="url(#mCase)"/>' +
@@ -153,11 +153,7 @@
 
       '<g class="m-mouth">' +
         '<rect class="m-mouth__l m-mouth__l--idle" x="40.7" y="55.6" width="6.6" height="1.7" rx=".85" fill="#ffd7a4" fill-opacity=".36"/>' +
-        '<g class="m-mouth__l m-mouth__l--speak">' +
-          '<ellipse cx="44" cy="56.3" rx="5.2" ry="3.2" fill="#0a0705" fill-opacity=".9" stroke="#ffd7a4" stroke-opacity=".55" stroke-width=".7"/>' +
-          '<ellipse cx="44" cy="58.0" rx="2.7" ry="1.2" fill="#ffb469" fill-opacity=".55"/>' +
-          '<path d="M38.6 54.9 Q44 54.0 49.4 54.9" fill="none" stroke="#fff1dc" stroke-opacity=".6" stroke-width=".7" stroke-linecap="round"/>' +
-        '</g>' +
+        '<path class="m-voice" d="M22.5 57.2L65.5 57.2" fill="none" stroke="#ffd7a4" stroke-opacity=".85" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round"/>' +
         '<path class="m-mouth__l m-mouth__l--happy" d="M39.7 55.2 Q44 60.1 48.3 55.2" fill="none" stroke="#ffd7a4" stroke-opacity=".6" stroke-width="1.6" stroke-linecap="round"/>' +
         '<ellipse class="m-mouth__l m-mouth__l--shock" cx="44" cy="57.6" rx="2" ry="2.6" fill="#ffd7a4" fill-opacity=".55"/>' +
       '</g>' +
@@ -181,6 +177,9 @@
       /* feet */
       '<rect x="21.6" y="73.4" width="9.4" height="5.6" rx="2.4" fill="#16130f" stroke="#efe8dc" stroke-opacity=".10" stroke-width=".6"/>' +
       '<rect x="57" y="73.4" width="9.4" height="5.6" rx="2.4" fill="#16130f" stroke="#efe8dc" stroke-opacity=".10" stroke-width=".6"/>' +
+
+      /* the pulse ring sits on the glass edge and paints above the case */
+      '<rect class="m-ring" x="14.2" y="25.8" width="59.6" height="41.4" rx="6.6" fill="none" stroke="#ff9a3c" stroke-width="1.2"/>' +
     '</svg>';
 
   /* ----------------------------------------------------------
