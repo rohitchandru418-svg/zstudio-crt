@@ -391,12 +391,12 @@ html.is-reading .cta--float { opacity: 0; pointer-events: none; }
   right: 0;
   bottom: 0;
   width: min(440px, 88vw);
-  /* the close button needs extra clearance: the barrel corner cuts in as it
-     meets the screen edge, so 20px of padding keeps it inside the glass */
+  /* extra room on three sides: the barrel corner cuts in as it meets the
+     screen edge, so the close needs clearance, and the head and foot want air */
   padding:
-    calc(var(--crt-corner, 12px) + 20px)
+    calc(var(--crt-corner, 12px) + 40px)
     calc(var(--crt-corner, 12px) + 18px)
-    calc(var(--crt-corner, 12px) + 12px)
+    calc(var(--crt-corner, 12px) + 34px)
     clamp(22px, 2.6vw, 34px);
   display: flex;
   flex-direction: column;
@@ -468,7 +468,6 @@ html.is-reading .cta--float { opacity: 0; pointer-events: none; }
   column-gap: 16px;
   align-items: center;
   padding: clamp(14px, 2.6vh, 24px) 0;
-  border-top: 1px solid var(--line);
   text-decoration: none;
   color: var(--paper);
   opacity: 0;
@@ -489,7 +488,6 @@ html.is-reading .cta--float { opacity: 0; pointer-events: none; }
   z-index: 0;
 }
 .menu__item > * { position: relative; z-index: 1; }
-.menu__item:last-child { border-bottom: 1px solid var(--line); }
 .menu.is-open .menu__item { opacity: 1; transform: none; }
 .menu.is-open .menu__item:nth-child(1) { transition-delay: .07s; }
 .menu.is-open .menu__item:nth-child(2) { transition-delay: .12s; }
@@ -534,9 +532,7 @@ html.is-reading .cta--float { opacity: 0; pointer-events: none; }
 
 .menu__foot {
   flex: none;
-  margin-top: clamp(14px, 2.4vh, 26px);
-  padding-top: clamp(12px, 2vh, 20px);
-  border-top: 1px solid var(--line);
+  margin-top: clamp(18px, 3vh, 34px);
   display: flex;
   flex-direction: column;
   gap: clamp(12px, 2vh, 18px);
@@ -1054,7 +1050,7 @@ html[data-layout="side"] .menu__panel {
   border: 1px solid rgb(255 246 230 / .10);
   border-radius: clamp(18px, 5vw, 26px);
   overflow: hidden auto;
-  padding: 24px 22px 20px;
+  padding: 34px 22px 30px;
   background:
     radial-gradient(120% 55% at 30% 0%, rgb(255 246 230 / .10), transparent 62%),
     radial-gradient(130% 90% at 50% -20%, #191410 0%, #0d0b09 55%, #080706 100%);
