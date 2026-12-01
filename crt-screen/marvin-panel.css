@@ -803,16 +803,8 @@
   .mv-close kbd { display: none; }
 
   /* a clear exit at the top-right, always in reach */
-  .mv-head__close {
-    display: inline-flex; align-items: center; justify-content: center;
-    position: static; flex: 0 0 auto;
-    width: var(--tap); height: var(--tap);
-    border: 0; background: none; color: #efe8dc; cursor: pointer;
-    border-radius: 50%;
-    -webkit-tap-highlight-color: transparent;
-  }
-  .mv-head__close:active { background: rgb(239 232 220 / .1); }
-  .mv-head__close svg { width: 22px; height: 22px; }
+  .mv-panel .mv-head__close { width: var(--tap); height: var(--tap); }
+  .mv-panel .mv-head__close svg { width: 22px; height: 22px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1090,8 +1082,10 @@ html[data-layout="side"] .mv-close kbd { font-size: 11px; }
   align-items: center;
   justify-content: center;
   position: absolute;
-  top: clamp(16px, 2.6vh, 26px);
-  right: clamp(16px, 2.6vw, 26px);
+  /* clear the barrel corner: --crt-corner is the glass inset (12px phone,
+     38px desktop), so the exit sits on the glass instead of the bezel */
+  top: calc(var(--crt-corner, 38px) + 20px);
+  right: calc(var(--crt-corner, 38px) + 20px);
   width: 40px;
   height: 40px;
   border: 0;
@@ -1108,6 +1102,15 @@ html[data-layout="side"] .mv-close kbd { font-size: 11px; }
 
 @media (max-width: 1023px), (max-height: 560px) {
   .mv-rail { padding-right: 64px; }
+}
+
+/* landscape phones are wide but short: the 38px corner inset pinches the
+   left rail, so the sheet keeps its content clear of the glass edge */
+@media (max-height: 560px) and (min-width: 600px) {
+  .mv-panel {
+    padding-left: calc(var(--crt-corner, 38px) + 14px);
+    padding-right: calc(var(--crt-corner, 38px) + 14px);
+  }
 }
 
 @media (min-width: 1024px) and (min-height: 561px) {
