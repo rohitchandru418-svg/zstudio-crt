@@ -754,14 +754,13 @@
     padding: calc(env(safe-area-inset-top, 0px) + 52px) 18px calc(env(safe-area-inset-bottom, 0px) + 12px);
   }
 
-  .mv-head {
-    position: relative;
-    flex-wrap: wrap;
+  .mv-bar {
+    display: flex;
+    align-items: center;
     gap: 10px;
-    padding: 0 48px 12px 0;      /* right gap clears the close button */
+    padding: 0 0 12px;
   }
-  .mv-head__right { width: 100%; }
-  .mv-channels { width: 100%; }
+  .mv-channels { width: auto; flex: 1 1 auto; }
   .mv-ch { flex: 1 1 0; justify-content: center; padding: 9px 8px; min-height: var(--tap); }
   .mv-ch i { display: inline; }
 
@@ -806,7 +805,7 @@
   /* a clear exit at the top-right, always in reach */
   .mv-head__close {
     display: inline-flex; align-items: center; justify-content: center;
-    position: absolute; top: -6px; right: -6px;
+    position: static; flex: 0 0 auto;
     width: var(--tap); height: var(--tap);
     border: 0; background: none; color: #efe8dc; cursor: pointer;
     border-radius: 50%;
@@ -984,3 +983,80 @@ html[data-layout="side"] .mv-close kbd { font-size: 11px; }
 /* one human handoff and one close; the inert voice controls go */
 .mv-voice, .mv-mute, .mv-mic { display: none; }
 .mv-close kbd { display: none; }
+
+/* ------------------------------------------------------------
+   split layout: Marvin on the left, the conversation on the right
+   ------------------------------------------------------------ */
+.mv-rail {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.mv-rail__hint,
+.mv-rail__mark { display: none; }
+
+.mv-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid rgb(239 232 220 / .10);
+}
+
+.mv-main {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+}
+
+@media (min-width: 1024px) and (min-height: 561px) {
+  .mv-panel {
+    display: grid;
+    grid-template-columns: minmax(190px, 250px) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    column-gap: clamp(28px, 4vw, 56px);
+    align-items: stretch;
+  }
+  .mv-panel > * { max-width: none; }
+
+  .mv-rail {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 18px;
+    min-height: 0;
+    padding-right: clamp(20px, 3vw, 40px);
+    border-right: 1px solid rgb(239 232 220 / .08);
+  }
+  .mv-rail .mv-head__id {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+  }
+  .mv-rail .mv-face { width: 72px; height: 72px; margin: 0; }
+  .mv-rail .mv-head__name { font-size: var(--fs-md); letter-spacing: .06em; }
+  .mv-rail .mv-head__state { margin-left: 0; }
+  .mv-rail__hint {
+    display: block;
+    margin: 0;
+    max-width: 22ch;
+    font-size: var(--fs-sm);
+    line-height: 1.5;
+    color: var(--text-3);
+  }
+  .mv-rail__mark {
+    display: block;
+    margin-top: auto;
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: var(--fs-micro);
+    letter-spacing: var(--track-wide);
+    text-transform: uppercase;
+    color: var(--text-3);
+    opacity: .6;
+  }
+  .mv-main { min-height: 0; }
+}

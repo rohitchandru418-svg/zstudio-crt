@@ -109,7 +109,8 @@
   var panel = el('div', 'mv-panel');
 
   /* ---- presence: the same character, at panel scale ---- */
-  var head = el('div', 'mv-head');
+  /* ---- two columns: Marvin stays on the left, the chat runs on the right ---- */
+  var rail = el('div', 'mv-rail');
   var headId = el('div', 'mv-head__id');
 
   var face = el('span', 'mv-face');
@@ -123,8 +124,11 @@
   headId.appendChild(el('span', 'mv-dot'));
   headId.appendChild(el('span', 'mv-head__name', 'Marvin'));
   headId.appendChild(statusWord);
+  rail.appendChild(headId);
 
-  var headRight = el('div', 'mv-head__right');
+  rail.appendChild(el('p', 'mv-rail__hint',
+    'Ask about a project, a workflow, or where the work gets stuck.'));
+  rail.appendChild(el('span', 'mv-rail__mark', 'Minsky'));
 
   var channels = el('div', 'mv-channels');
   channels.setAttribute('role', 'tablist');
@@ -142,19 +146,18 @@
     channels.appendChild(b);
   });
 
-  var headMeta = el('div', 'mv-head__meta', 'Minsky // Assistant');
-  headRight.appendChild(channels);
-  headRight.appendChild(headMeta);
+  var bar = el('div', 'mv-bar');
+  bar.appendChild(channels);
 
-  head.appendChild(headId);
-  head.appendChild(headRight);
-
-  /* a dedicated exit in the header for touch, where the footer close is far */
+  /* a dedicated exit for touch, where the footer close is far */
   var headClose = el('button', 'mv-head__close');
   headClose.type = 'button';
   headClose.setAttribute('aria-label', 'Close the assistant');
   headClose.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
-  head.appendChild(headClose);
+  bar.appendChild(headClose);
+
+  var main = el('div', 'mv-main');
+  main.appendChild(bar);
 
   /* ---- stage: three channels, one tube ---- */
   var body = el('div', 'mv-body');
@@ -300,12 +303,13 @@
   foot.appendChild(muteBtn);
   foot.appendChild(closeBtn);
 
-  panel.appendChild(head);
-  panel.appendChild(body);
-  panel.appendChild(statusRow);
-  panel.appendChild(chips);
-  panel.appendChild(inputRow);
-  panel.appendChild(foot);
+  panel.appendChild(rail);
+  panel.appendChild(main);
+  main.appendChild(body);
+  main.appendChild(statusRow);
+  main.appendChild(chips);
+  main.appendChild(inputRow);
+  main.appendChild(foot);
 
   var overlay = el('div', 'mv');
   overlay.id = 'mv';
