@@ -128,7 +128,7 @@
 
   rail.appendChild(el('p', 'mv-rail__hint',
     'Ask about a project, a workflow, or where the work gets stuck.'));
-  rail.appendChild(el('span', 'mv-rail__mark', 'Minsky'));
+  var railMark = el('span', 'mv-rail__mark', 'Minsky');
 
   var channels = el('div', 'mv-channels');
   channels.setAttribute('role', 'tablist');
@@ -154,7 +154,7 @@
   headClose.type = 'button';
   headClose.setAttribute('aria-label', 'Close the assistant');
   headClose.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
-  bar.appendChild(headClose);
+  panel.appendChild(headClose);
 
   var main = el('div', 'mv-main');
   main.appendChild(bar);
@@ -280,7 +280,7 @@
   inputRow.appendChild(sendBtn);
 
   var foot = el('div', 'mv-foot');
-  var human = el('button', 'mv-foot__link', 'Talk to a human');
+  var human = el('button', 'mv-rail__human', 'Talk to a human');
   human.type = 'button';
   human.addEventListener('click', function () { openLead(); });
 
@@ -292,16 +292,10 @@
   muteBtn.setAttribute('aria-label', 'Marvin voice on or off');
   muteBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13L7.5 14.5H4z"/><path class="mv-mute__wave" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>';
 
-  var closeBtn = el('button', 'mv-close');
-  closeBtn.type = 'button';
-  var kbd = el('kbd', null, 'Esc');
-  closeBtn.appendChild(kbd);
-  closeBtn.appendChild(document.createTextNode(' Close'));
-
-  foot.appendChild(human);
+  rail.appendChild(human);
+  rail.appendChild(railMark);
   foot.appendChild(voiceSel);
   foot.appendChild(muteBtn);
-  foot.appendChild(closeBtn);
 
   panel.appendChild(rail);
   panel.appendChild(main);
@@ -340,6 +334,51 @@
   var pulseLast = 0;
   var pulseT0 = 0;
   var reduceMQ = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  /* ---- the rail face mirrors the conversation on the right ---- */
+  var railEyes = faceBody ? faceBody.querySelector('.marvin__eyes') : null;
+  var railEyesTrack = railEyes ? railEyes.parentNode : null;
+  var railEmoteTimer = 0;
+
+  function railEmote(name, ms) {
+    if (!faceBody) return;
+    clearTimeout(railEmoteTimer);
+    faceBody.setAttribute('data-emote', name || '');
+    if (name) {
+      railEmoteTimer = setTimeout(function () {
+        faceBody.setAttribute('data-emote', '');
+      }, ms || 1400);
+    }
+  }
+
+  if (!reduceMQ.matches) {
+    var railRaf = 0, rmx = 0, rmy = 0;
+    window.addEventListener('pointermove', function (e) {
+      rmx = e.clientX; rmy = e.clientY;
+      if (!railRaf) railRaf = requestAnimationFrame(function () {
+        railRaf = 0;
+        if (!railEyesTrack) return;
+        var r = face.getBoundingClientRect();
+        var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+        var dx = rmx - cx, dy = rmy - cy, d = Math.hypot(dx, dy) || 1;
+        var reach = Math.min(d / 240, 1) * 2.2;
+        railEyesTrack.style.transform =
+          'translate(' + (dx / d * reach).toFixed(2) + 'px,' + (dy / d * reach).toFixed(2) + 'px)';
+      });
+    }, { passive: true });
+
+    (function railBlink() {
+      setTimeout(function () {
+        if (!document.hidden && railEyes) {
+          railEyes.animate(
+            [{ transform: 'scaleY(1)' }, { transform: 'scaleY(.08)' }, { transform: 'scaleY(1)' }],
+            { duration: 150, easing: 'cubic-bezier(.4,0,.6,1)' }
+          );
+        }
+        railBlink();
+      }, 3200 + Math.random() * 2200);
+    })();
+  }
 
   function pulseFrame(now) {
     var dt = Math.min(0.05, (now - pulseLast) / 1000);
@@ -470,6 +509,7 @@
   }
 
   input.addEventListener('input', placeCaret);
+  input.addEventListener('input', function () { if (!busy) railEmote('focus', 1100); });
   input.addEventListener('keyup', placeCaret);
   input.addEventListener('click', placeCaret);
   input.addEventListener('focus', placeCaret);
@@ -626,7 +666,6 @@
     }
   });
 
-  closeBtn.addEventListener('click', close);
   headClose.addEventListener('click', close);
 
   /* ----------------------------------------------------------
@@ -739,6 +778,15 @@
     if (skipBtn) skipBtn.hidden = !(busy && mind && mind.skip && tone === 'work');
     if (progressEl && (tone === 'done' || tone === 'idle')) progressEl.hidden = true;
     overlay.classList.toggle('is-thinking', tone === 'work' || tone === 'ask');
+    if (faceBody) {
+      clearTimeout(railEmoteTimer);
+      if (tone === 'work') faceBody.setAttribute('data-emote', 'think');
+      else if (tone === 'ask') faceBody.setAttribute('data-emote', 'ask');
+      else if (tone === 'done') {
+        faceBody.setAttribute('data-emote', 'happy');
+        railEmoteTimer = setTimeout(function () { faceBody.setAttribute('data-emote', ''); }, 1600);
+      } else faceBody.setAttribute('data-emote', '');
+    }
   }
 
   function setProgress(done, total) {

@@ -1060,3 +1060,61 @@ html[data-layout="side"] .mv-close kbd { font-size: 11px; }
   }
   .mv-main { min-height: 0; }
 }
+
+/* ------------------------------------------------------------
+   rail refinements: a bigger, reactive Marvin; human left, close top-right
+   ------------------------------------------------------------ */
+.mv-rail .mv-dot,
+.mv-rail .mv-head__state { display: none; }
+
+.mv-rail .mv-face { width: 44px; height: 44px; }
+
+.mv-rail__human {
+  margin-left: auto;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--fs-2xs);
+  letter-spacing: var(--track-wide);
+  text-transform: uppercase;
+  color: var(--text-3);
+  -webkit-tap-highlight-color: transparent;
+}
+.mv-rail__human:hover { color: #efe8dc; }
+
+/* the exit lives at the top-right of the tube, on every screen */
+.mv-head__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: absolute;
+  top: clamp(16px, 2.6vh, 26px);
+  right: clamp(16px, 2.6vw, 26px);
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: #efe8dc;
+  cursor: pointer;
+  z-index: 6;
+  -webkit-tap-highlight-color: transparent;
+}
+.mv-head__close:hover { background: rgb(239 232 220 / .08); }
+.mv-head__close:active { background: rgb(239 232 220 / .14); }
+.mv-head__close svg { width: 20px; height: 20px; }
+
+@media (max-width: 1023px), (max-height: 560px) {
+  .mv-rail { padding-right: 64px; }
+}
+
+@media (min-width: 1024px) and (min-height: 561px) {
+  .mv-rail .mv-face { width: 120px; height: 120px; }
+  .mv-rail__human { margin-left: 0; margin-top: auto; padding: 10px 0; }
+}
+
+@media (min-width: 1024px) and (min-height: 561px) {
+  .mv-rail__mark { margin-top: 0; }
+}
