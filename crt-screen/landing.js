@@ -598,7 +598,10 @@
     if (mode === 'desktop') {
       cw = clamp(132, Math.min(W, H) * 0.148, 172);
     } else {
-      cw = clamp(58, chooseCols(count, gridBand(mode)).size, 148);
+      /* keep the prints compact on phones/tablets so the shelf reads as a
+         shelf, not a wall of posters */
+      var cap = mode === 'side' ? 124 : 112;
+      cw = clamp(58, chooseCols(count, gridBand(mode)).size, cap);
     }
 
     document.documentElement.style.setProperty('--card-w', cw + 'px');
@@ -3134,6 +3137,9 @@
       menuEl.classList.toggle('is-open', open);
       menuEl.setAttribute('aria-hidden', open ? 'false' : 'true');
       menuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      /* the corner bot paints above the menu, so step it aside while it's open */
+      var dock = document.querySelector('.marvin-dock');
+      if (dock) dock.classList.toggle('is-away', open);
       if (open) {
         lastFocus = document.activeElement;
         Sound.select();

@@ -277,3 +277,19 @@ html[data-layout="stack"] .marvin__bubble,
 html[data-layout="side"] .marvin__bubble { font-size: 12.5px; }
 html[data-layout="stack"] .marvin__label,
 html[data-layout="side"] .marvin__label { font-size: 11px; }
+
+/* phone / tablet: a compact launcher so the centred CTA has room */
+html[data-layout="stack"] .marvin-dock,
+html[data-layout="side"] .marvin-dock {
+  right: calc(14px + env(safe-area-inset-right));
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  gap: 10px;
+}
+html[data-layout="stack"] .marvin,
+html[data-layout="side"] .marvin { width: 56px; height: 56px; }
+html[data-layout="stack"] .marvin__label,
+html[data-layout="side"] .marvin__label { display: none; }
+
+@media (max-width: 360px) {
+  html[data-layout="stack"] .marvin { width: 52px; height: 52px; }
+}
