@@ -570,10 +570,16 @@
       return;
     }
     isOpen = true;
+    stopTune();
     dock = opts && opts.dock;
     trigger = opts && opts.trigger;
     lastFocus = document.activeElement;
 
+    /* the panel is a walk-up conversation: every open starts clean, so a
+       half-finished run or a stale transcript can never come back */
+    session.messages = [];
+    session.pendingAsk = false;
+    session.art = null;
     setChatLayer(true);
     if (dock) dock.classList.add('is-away');
     if (trigger) trigger.setAttribute('aria-expanded', 'true');
@@ -659,7 +665,31 @@
 
   function close() {
     if (!isOpen) return;
+    stopTune();
     isOpen = false;
+    if (mind) mind.cancel();
+    turnId += 1;
+    busy = false;
+    sendBtn.disabled = false;
+    log.setAttribute('aria-busy', 'false');
+    skipBtn.hidden = true;
+    overlay.classList.remove('is-thinking');
+    session = { messages: [], lit: false, greeted: true };
+    log.textContent = '';
+    greet.style.display = '';
+    greetVis.textContent = '';
+    greetSr.textContent = '';
+    traceReset();
+    artefactClear();
+    chBtns[2].disabled = true;
+    chBtns[3].disabled = true;
+    chBtns[1].setAttribute('aria-selected', 'true');
+    chBtns[2].setAttribute('aria-selected', 'false');
+    chBtns[3].setAttribute('aria-selected', 'false');
+    channelNow = 1;
+    shownPane = talk;
+    visiblePane = talk;
+    showPane(talk);
     saveSession();
 
     overlay.classList.remove('is-open');
@@ -813,8 +843,7 @@
     Object.keys(chBtns).forEach(function (k) {
       chBtns[k].setAttribute('aria-selected', +k === n ? 'true' : 'false');
     });
-    if (n >= 2) chBtns[2].disabled = false;
-    if (n >= 3) chBtns[3].disabled = false;
+    if (chBtns[n]) chBtns[n].disabled = false;
 
     if (next === visiblePane && next === shownPane) return;
 
@@ -834,6 +863,7 @@
 
     out.finished.then(function () {
       if (token !== tuneToken) return;
+      out.cancel();               /* drop the forwards fill or the body stays dark */
       showPane(next);
       var inAnim = body.animate([
         { opacity: 0 },
@@ -1679,6 +1709,8 @@
 
   /* ---- the decision card ---- */
   function clarify(spec) {
+    session.pendingAsk = true;
+    saveSession();
     return new Promise(function (resolve) {
       var card = el('div', 'mv-ask');
       var q = el('p', 'mv-ask__q'); q.textContent = spec.question;
@@ -1698,6 +1730,8 @@
       }
 
       function commit(labels, decided) {
+        session.pendingAsk = false;
+        saveSession();
         card.classList.add('is-done');
         buttons.forEach(function (b) { b.disabled = true; });
         customInput.disabled = true;
@@ -1903,6 +1937,7 @@
     if (mind) mind.cancel();
 
     setProgress(0, 0);
+    session.pendingAsk = false;
     input.value = '';
     placeCaret();
     chips.classList.add('is-gone');
@@ -1945,6 +1980,7 @@
     setSignal(null);
     setStatus('', '');
     session = { messages: [], lit: false, greeted: true };
+    session.pendingAsk = false;
     log.textContent = '';
     greet.style.display = '';
     greetVis.textContent = '';

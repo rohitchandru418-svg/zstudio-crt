@@ -478,11 +478,12 @@
   border-radius: 8px;
 }
 
-/* a short conversation sits just above the input, chat-style */
+/* a conversation with content starts at the top; the greeting alone
+   is centred by the :has() rule further down */
 .mv-thread {
   display: flex;
   flex-direction: column;
-  margin-top: auto;
+  margin-top: 0;
 }
 
 .mv-greet {
