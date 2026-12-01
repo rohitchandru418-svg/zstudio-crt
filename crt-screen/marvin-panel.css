@@ -31,6 +31,9 @@
   /* without an explicit row the track grows past the tube and the
      input row is pushed off-screen */
   grid-template-rows: minmax(0, 1fr);
+  /* one column: an auto track would size itself to the widest child and
+     push the sheet past the tube on narrow screens */
+  grid-template-columns: minmax(0, 1fr);
   background: #080706;
   opacity: 0;
   pointer-events: none;
@@ -160,6 +163,7 @@
   background: radial-gradient(ellipse 108% 100% at 50% 0%, #15110e 0%, #0a0807 58%, #060505 100%);
   transform-origin: 50% 50%;
   overflow: hidden;
+  min-width: 0;
 }
 
 .mv-panel > * {
@@ -241,7 +245,49 @@
   overflow: visible;
 }
 
-.mv-face .marvin__body { filter: drop-shadow(0 4px 10px rgb(0 0 0 / .6)); }
+.mv-face .marvin__body {
+  display: block;
+  transform-origin: 50% 62%;
+  filter: drop-shadow(0 4px 10px rgb(0 0 0 / .6));
+}
+
+/* reactions have to be read at 40 px, so they move the whole head:
+   a pop for a good answer, a slow tilt while thinking or asking,
+   a small bob while the voice runs */
+.mv-face .marvin__body[data-emote="happy"] { animation: mv-emote-pop .64s cubic-bezier(.2,1.5,.35,1); }
+.mv-face .marvin__body[data-emote="think"] { animation: mv-emote-tilt 2.6s ease-in-out infinite; }
+.mv-face .marvin__body[data-emote="ask"] { animation: mv-emote-tilt 1.8s ease-in-out infinite; }
+.mv-face .marvin__body[data-emote="speak"] { animation: mv-emote-bob .44s ease-in-out infinite; }
+
+@keyframes mv-emote-pop {
+  0% { transform: scale(1); }
+  32% { transform: scale(1.16) rotate(-2.5deg); }
+  66% { transform: scale(.97) rotate(1.5deg); }
+  100% { transform: scale(1); }
+}
+@keyframes mv-emote-tilt {
+  0%, 100% { transform: rotate(-3.5deg); }
+  50% { transform: rotate(3.5deg); }
+}
+@keyframes mv-emote-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2px); }
+}
+
+.mv-face::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.mv-face { position: relative; }
+.mv-panel.is-thinking .mv-face::after,
+.mv-panel.is-speaking .mv-face::after { animation: mv-face-ring 1.6s ease-out infinite; }
+@keyframes mv-face-ring {
+  0% { box-shadow: 0 0 0 0 rgb(255 154 60 / .42); }
+  100% { box-shadow: 0 0 0 14px rgb(255 154 60 / 0); }
+}
 
 .mv-head__name {
   font-size: var(--fs-xs);
@@ -397,22 +443,6 @@
 
 .mv-voice:focus-visible { outline: 1px solid #efe8dc; outline-offset: 2px; }
 
-.mv-mute {
-  background: none;
-  border: 0;
-  padding: 0;
-  color: #8f877b;
-  cursor: pointer;
-  display: grid;
-  place-items: center;
-  transition: color .2s ease;
-}
-
-.mv-mute svg { width: 15px; height: 15px; }
-.mv-mute[aria-pressed="true"] { color: #efe8dc; }
-.mv-mute[aria-pressed="false"] .mv-mute__wave { opacity: .12; }
-.mv-mute:hover { color: #efe8dc; }
-
 /* ------------------------------------------------------------
    scroll body
    ------------------------------------------------------------ */
@@ -502,17 +532,22 @@
 
 .mv-line--marvin strong { font-weight: 500; color: #fff; }
 
+.mv-line--marvin p { margin: 0 0 10px; }
+.mv-line--marvin p:last-child { margin-bottom: 0; }
+
 .mv-line--marvin ul {
-  margin: 8px 0 0;
+  margin: 10px 0 0;
   padding-left: 16px;
   list-style: none;
 }
+.mv-line--marvin ul:last-child { margin-bottom: 0; }
 
 .mv-line--marvin li {
   position: relative;
   padding-left: 12px;
-  margin-bottom: 4px;
+  margin-bottom: 6px;
 }
+.mv-line--marvin li:last-child { margin-bottom: 0; }
 
 .mv-line--marvin li::before {
   content: "—";
@@ -545,19 +580,30 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin-top: 16px;
-  padding-top: 16px;
-  border-top: 1px solid rgb(239 232 220 / .10);
+  gap: 8px;
+  margin-top: 14px;
 }
 
 .mv-field {
+  --field-pad: 14px;
   position: relative;
   flex: 1 1 auto;
   min-width: 0;
   display: flex;
   align-items: center;
+  min-height: 46px;
+  padding: 0 var(--field-pad);
+  border: 1px solid rgb(239 232 220 / .16);
+  border-radius: 10px;
+  background: rgb(239 232 220 / .035);
   cursor: text;
+  transition: border-color .2s ease, background .2s ease, box-shadow .2s ease;
+}
+
+.mv-field:focus-within {
+  border-color: rgb(239 232 220 / .42);
+  background: rgb(239 232 220 / .06);
+  box-shadow: 0 0 0 3px rgb(239 232 220 / .05);
 }
 
 .mv-measure,
@@ -596,7 +642,7 @@
 
 .mv-caret--input {
   position: absolute;
-  left: 0;
+  left: var(--field-pad, 14px);
   top: 50%;
   height: 1.05em;
   width: .58em;
@@ -608,8 +654,9 @@
 
 .mv-input:not(:focus) + .mv-caret--input { animation: none; opacity: 0; }
 
-/* the caret takes the placeholder's place once the field is live */
-.mv-input:focus::placeholder { color: transparent; }
+/* the placeholder stays until there is text; the caret only shows once
+   there is something to place it against */
+.mv-input::placeholder { opacity: .9; }
 
 .mv-send {
   flex: 0 0 auto;
@@ -629,6 +676,33 @@
 .mv-send:hover { background: rgb(239 232 220 / .09); border-color: rgb(239 232 220 / .4); }
 .mv-send:disabled { opacity: .35; cursor: default; }
 
+/* the voice toggle sits with the composer, where it is found before he talks */
+.mv-mute {
+  flex: 0 0 auto;
+  width: 42px;
+  height: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgb(239 232 220 / .16);
+  border-radius: 50%;
+  background: none;
+  color: #8f877b;
+  cursor: pointer;
+  transition: color .2s ease, border-color .2s ease, background .2s ease;
+}
+.mv-mute svg { width: 18px; height: 18px; display: block; }
+.mv-mute:hover { color: #efe8dc; border-color: rgb(239 232 220 / .4); }
+.mv-mute__slash { opacity: 0; transition: opacity .2s ease; }
+.mv-mute__wave { transition: opacity .2s ease; }
+.mv-mute[aria-pressed="true"] {
+  color: #efe8dc;
+  background: rgb(239 232 220 / .07);
+  border-color: rgb(239 232 220 / .42);
+}
+.mv-mute[aria-pressed="true"] .mv-mute__slash { opacity: 1; }
+.mv-mute[aria-pressed="true"] .mv-mute__wave { opacity: 0; }
+
 /* ------------------------------------------------------------
    chips
    ------------------------------------------------------------ */
@@ -636,7 +710,8 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 14px;
+  margin-top: 10px;
+  min-width: 0;
 }
 
 .mv-chip {
@@ -749,9 +824,15 @@
 .mv-head__close { display: none; }
 
 @media (max-width: 1023px), (max-height: 560px) {
-  /* full-height sheet: a header bar, a scrolling thread, a pinned composer */
+  /* full-height sheet: a header bar, a scrolling thread, a pinned composer.
+     The tube's inner bevel shadow eats the edges, so keep the sheet content
+     a corner-aware inset in from the glass on every side. */
   .mv-panel {
-    padding: calc(env(safe-area-inset-top, 0px) + 52px) 18px calc(env(safe-area-inset-bottom, 0px) + 12px);
+    padding:
+      calc(env(safe-area-inset-top, 0px) + max(52px, var(--crt-corner, 12px) + 20px))
+      calc(env(safe-area-inset-right, 0px) + var(--crt-corner, 12px) + 22px)
+      calc(env(safe-area-inset-bottom, 0px) + var(--crt-corner, 12px) + 18px)
+      calc(env(safe-area-inset-left, 0px) + var(--crt-corner, 12px) + 22px);
   }
 
   .mv-bar {
@@ -779,21 +860,29 @@
   .mv-rim::before { padding: 3px; filter: blur(10px) saturate(1.8); }
 
   .mv-status { min-height: 30px; color: var(--text-2); }
-  .mv-chips { gap: 8px; }
+  /* one line of prompts under the composer; swipe for the rest */
+  .mv-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin-top: 8px;
+    padding-bottom: 2px;
+    -webkit-overflow-scrolling: touch;
+    -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent);
+    mask-image: linear-gradient(90deg, #000 88%, transparent);
+  }
+  .mv-chips::-webkit-scrollbar { display: none; }
+  .mv-chip { flex: 0 0 auto; white-space: nowrap; padding: 7px 11px; }
   .mv-chip { padding: 10px 12px; min-height: var(--tap); color: var(--text-2); }
 
-  .mv-inputrow {
-    position: sticky; bottom: 0;
-    gap: 8px; margin-top: 8px; padding-top: 8px;
-    background: #0b0908;
-  }
+  .mv-inputrow { gap: 8px; margin-top: 10px; }
   .mv-field { min-height: 46px; }
   .mv-mic { width: var(--tap); height: var(--tap); }
   .mv-send { min-height: var(--tap); padding: 0 14px; }
 
   /* one human handoff + one big close; the voice controls are inert here */
   .mv-foot { justify-content: space-between; align-items: center; gap: 12px; margin-top: 10px; }
-  .mv-voice, .mv-mute { display: none; }
+  .mv-voice { display: none; }
   .mv-foot__link { padding: 12px 0; min-height: var(--tap); color: var(--text-2); }
   .mv-close {
     min-height: var(--tap); padding: 0 18px;
@@ -811,6 +900,9 @@
   .mv-dot { animation: none; opacity: .8; }
   .mv-caret, .mv-caret--input { animation: none; }
   .mv-typing i { animation: none; opacity: .7; }
+  .mv-face .marvin__body[data-emote] { animation: none; }
+  .mv-panel.is-thinking .mv-face::after,
+  .mv-panel.is-speaking .mv-face::after { animation: none; }
 }
 
 /* the collapse line, and the scroll lock */
@@ -919,16 +1011,6 @@ html[data-layout="side"] .mv-close kbd { font-size: 11px; }
   margin-top: auto;
   margin-bottom: auto;
 }
-.mv-chips::before {
-  content: "Try one of these";
-  flex: 0 0 100%;
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: var(--fs-micro);
-  letter-spacing: var(--track-wide);
-  text-transform: uppercase;
-  color: var(--text-3);
-  margin: 2px 0 4px;
-}
 /* the send key reads as the primary action once there is something to send */
 .mv-send:not(:disabled) {
   background: rgb(239 232 220 / .92);
@@ -972,8 +1054,8 @@ html[data-layout="side"] .mv-close kbd { font-size: 11px; }
 /* the idle line is noise; Marvin only speaks while he is working */
 .mv-status:not([data-tone]), .mv-status[data-tone=""], .mv-status[data-tone="idle"] { display: none; }
 
-/* one human handoff and one close; the inert voice controls go */
-.mv-voice, .mv-mute, .mv-mic { display: none; }
+/* one human handoff and one close; the voice picker and mic stay inert */
+.mv-voice, .mv-mic { display: none; }
 .mv-close kbd { display: none; }
 
 /* ------------------------------------------------------------
@@ -984,6 +1066,7 @@ html[data-layout="side"] .mv-close kbd { font-size: 11px; }
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  min-width: 0;
 }
 .mv-rail__hint,
 .mv-rail__mark { display: none; }
@@ -1059,10 +1142,14 @@ html[data-layout="side"] .mv-close kbd { font-size: 11px; }
 .mv-rail .mv-dot,
 .mv-rail .mv-head__state { display: none; }
 
-.mv-rail .mv-face { width: 44px; height: 44px; }
+.mv-rail .mv-face { width: 52px; height: 52px; }
 
 .mv-rail__human {
   margin-left: auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   padding: 6px 0;
   border: 0;
   background: none;
@@ -1102,15 +1189,6 @@ html[data-layout="side"] .mv-close kbd { font-size: 11px; }
 
 @media (max-width: 1023px), (max-height: 560px) {
   .mv-rail { padding-right: 64px; }
-}
-
-/* landscape phones are wide but short: the 38px corner inset pinches the
-   left rail, so the sheet keeps its content clear of the glass edge */
-@media (max-height: 560px) and (min-width: 600px) {
-  .mv-panel {
-    padding-left: calc(var(--crt-corner, 38px) + 14px);
-    padding-right: calc(var(--crt-corner, 38px) + 14px);
-  }
 }
 
 @media (min-width: 1024px) and (min-height: 561px) {

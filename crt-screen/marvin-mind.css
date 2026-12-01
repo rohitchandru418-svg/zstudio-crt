@@ -627,7 +627,7 @@
   .mv-face { width: 34px; height: 34px; margin: -4px 0 -4px -2px; }
   .mv-channels { border-radius: var(--rad-sm); }
   .mv-ch { padding: 9px 8px; font-size: var(--fs-2xs); letter-spacing: var(--track-wide); }
-  .mv-voice, .mv-mute { display: none; }
+  .mv-voice { display: none; }
   .mv-status { font-size: var(--fs-2xs); letter-spacing: var(--track-wide); }
 
   .mv-ask { padding: 16px 14px 14px; border-radius: var(--rad-md); }

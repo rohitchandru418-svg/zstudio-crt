@@ -279,7 +279,6 @@
   inputRow.appendChild(micBtn);
   inputRow.appendChild(sendBtn);
 
-  var foot = el('div', 'mv-foot');
   var human = el('button', 'mv-rail__human', 'Talk to a human');
   human.type = 'button';
   human.addEventListener('click', function () { openLead(); });
@@ -288,22 +287,23 @@
   voiceSel.setAttribute('aria-label', 'Marvin voice');
   var muteBtn = el('button', 'mv-mute');
   muteBtn.type = 'button';
-  muteBtn.setAttribute('aria-pressed', 'true');
-  muteBtn.setAttribute('aria-label', 'Marvin voice on or off');
-  muteBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13L7.5 14.5H4z"/><path class="mv-mute__wave" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>';
+  muteBtn.setAttribute('aria-pressed', 'false');
+  muteBtn.setAttribute('aria-label', 'Mute Marvin');
+  muteBtn.setAttribute('title', 'Mute Marvin');
+  muteBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13L7.5 14.5H4z"/><path class="mv-mute__wave" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/><path class="mv-mute__slash" d="M4.5 4.5l15 15"/></svg>';
+  inputRow.insertBefore(muteBtn, sendBtn);
 
   rail.appendChild(human);
   rail.appendChild(railMark);
-  foot.appendChild(voiceSel);
-  foot.appendChild(muteBtn);
 
   panel.appendChild(rail);
   panel.appendChild(main);
   main.appendChild(body);
   main.appendChild(statusRow);
-  main.appendChild(chips);
   main.appendChild(inputRow);
-  main.appendChild(foot);
+  /* the prompts sit under the composer: the thread stays the only thing
+     that scrolls, and a suggestion is never mistaken for an answer */
+  main.appendChild(chips);
 
   var overlay = el('div', 'mv');
   overlay.id = 'mv';
@@ -497,6 +497,35 @@
     });
   }
 
+  /* responses arrive as finished blocks that lift in one after another.
+     Typing character by character reflowed the paragraph on every word and
+     then snapped to the final markup; this keeps the structure stable. */
+  function revealInto(node, text, speed) {
+    return new Promise(function (done) {
+      paint(node, text);
+      var blocks = Array.prototype.filter.call(node.children, function (b) {
+        return b.tagName !== 'BR';
+      });
+      if (reduce || !(speed > 0) || !blocks.length) { done(); return; }
+
+      var dur = 280;
+      var step = Math.min(90, 380 / blocks.length);
+      blocks.forEach(function (b, i) {
+        b.style.opacity = '0';
+        b.style.transform = 'translateY(7px)';
+        b.style.transition =
+          'opacity ' + dur + 'ms ease ' + (i * step) + 'ms,' +
+          'transform ' + dur + 'ms cubic-bezier(.2,.7,.2,1) ' + (i * step) + 'ms';
+      });
+      node.offsetWidth;
+      blocks.forEach(function (b) {
+        b.style.opacity = '1';
+        b.style.transform = 'none';
+      });
+      setTimeout(done, dur + step * (blocks.length - 1) + 30);
+    });
+  }
+
   /* ----------------------------------------------------------
      the block caret in the input
      ---------------------------------------------------------- */
@@ -505,7 +534,7 @@
     var pos = input.selectionStart == null ? v.length : input.selectionStart;
     measure.textContent = v.slice(0, pos);
     caret.style.transform = 'translate(' + measure.offsetWidth + 'px,-50%)';
-    caret.style.visibility = v.length ? 'visible' : 'visible';
+    caret.style.visibility = v.length ? 'visible' : 'hidden';
   }
 
   input.addEventListener('input', placeCaret);
@@ -555,7 +584,7 @@
         if (session.art) {
           showArtefact(session.art);
           chBtns[3].disabled = false;
-          setStatus('waiting on you', 'ready');
+          setStatus('', '');
         }
       } else if (session.greeted) {
         var g2 = greetingFor(readContext());
@@ -676,7 +705,7 @@
   }
 
   function addLine(role, text, instant) {
-    var p = el('p', 'mv-line mv-line--' + role);
+    var p = el('div', 'mv-line mv-line--' + role);
     var vis = el('span', null);
     var sr = el('span', 'mv-sr');
     vis.setAttribute('aria-hidden', 'true');
@@ -696,20 +725,18 @@
     node.textContent = '';
     var blocks = text.split(/\n{2,}/);
 
-    blocks.forEach(function (block, bi) {
+    blocks.forEach(function (block) {
       var lines = block.split('\n');
       var ul = null;
       var run = [];
 
       function flush() {
         if (!run.length) return;
-        var s = el('span');
+        var s = el('p');
         s.innerHTML = run.map(inline).join('<br>');
         node.appendChild(s);
         run = [];
       }
-
-      if (bi) node.appendChild(el('br'));
 
       lines.forEach(function (l) {
         if (/^\s*[-*]\s+/.test(l)) {
@@ -1709,7 +1736,7 @@
     line: function (role, text) { remember(role, text); return addLine(role, text, true); },
     type: function (role, text, speed) {
       var t = addLine(role, '', true);
-      return typeInto(t.vis, text, speed || 14).then(function () {
+      return revealInto(t.vis, text, speed == null ? 14 : speed).then(function () {
         t.sr.textContent = text;
         talkScroll.scrollTop = talkScroll.scrollHeight;
         remember(role, text);
@@ -1740,12 +1767,12 @@
       if (!document.querySelector('link[data-marvin-mind]')) {
         var l = document.createElement('link');
         l.rel = 'stylesheet';
-        l.href = 'marvin-mind.css?v=12';
+        l.href = 'marvin-mind.css?v=13';
         l.setAttribute('data-marvin-mind', '');
         document.head.appendChild(l);
       }
       var s = document.createElement('script');
-      s.src = 'marvin-mind.js?v=20';
+      s.src = 'marvin-mind.js?v=21';
       s.async = true;
       s.onload = function () {
         if (window.__marvinMind) resolve(window.__marvinMind);
@@ -2038,18 +2065,16 @@
     if (!mind) return;
     var v = mind.voice;
     var on = v.on();
-    muteBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    muteBtn.setAttribute('aria-pressed', on ? 'false' : 'true');
     panel.classList.toggle('is-muted', !on);
 
     voiceSel.textContent = '';
     if (!v.available) {
-      var o0 = document.createElement('option');
-      o0.textContent = 'voice unavailable';
-      voiceSel.appendChild(o0);
-      voiceSel.disabled = true;
-      muteBtn.disabled = true;
+      /* no engine: no toggle to offer, and every answer lands instantly */
+      muteBtn.style.display = 'none';
       return;
     }
+    muteBtn.style.display = '';
     var list = v.list().filter(function (vo) { return /^en/i.test(vo.lang); });
     if (!list.length) {
       var o1 = document.createElement('option');
@@ -2079,11 +2104,38 @@
     setStatus('that is the voice', '');
   });
 
-  muteBtn.addEventListener('click', function () {
-    if (!mind) return;
-    var on = mind.voice.toggle();
-    muteBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  var VOICE_KEY = 'marvin.voice.v1';
+
+  function voicePref() {
+    try {
+      var s = JSON.parse(localStorage.getItem(VOICE_KEY) || 'null');
+      return !(s && s.on === false);
+    } catch (e) { return true; }
+  }
+
+  function paintMute(on) {
+    muteBtn.setAttribute('aria-pressed', on ? 'false' : 'true');
+    muteBtn.setAttribute('aria-label', on ? 'Mute Marvin' : 'Unmute Marvin');
+    muteBtn.setAttribute('title', on ? 'Mute Marvin' : 'Unmute Marvin');
     panel.classList.toggle('is-muted', !on);
+  }
+
+  paintMute(voicePref());
+
+  muteBtn.addEventListener('click', function () {
+    var on;
+    if (mind) {
+      on = mind.voice.toggle();
+    } else {
+      /* the mind chunk is still loading; store the choice it will adopt */
+      on = !voicePref();
+      try {
+        var s = JSON.parse(localStorage.getItem(VOICE_KEY) || '{}') || {};
+        s.on = on;
+        localStorage.setItem(VOICE_KEY, JSON.stringify(s));
+      } catch (e) {}
+    }
+    paintMute(on);
     setStatus(on ? 'voice on' : 'voice off', '');
   });
 

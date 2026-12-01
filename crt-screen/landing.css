@@ -962,24 +962,61 @@ html[data-layout="stack"] .cta--float {
 html[data-layout="stack"] .cta { padding: 9px 9px 9px 16px; gap: 9px; letter-spacing: .05em; }
 html[data-layout="stack"] .cta__arrow { width: 22px; height: 22px; }
 
-/* full-screen menu filling the CRT glass */
+/* full-screen menu filling the CRT glass.
+   The tube's inner bevel shadow eats ~120px from every edge, so the panel
+   keeps a generous inset and never scrolls: the type scales with viewport
+   height instead, so the whole menu always fits the glass. */
 html[data-layout="stack"] .menu__panel,
 html[data-layout="side"] .menu__panel {
-  width: 100%;
-  border-left: 0;
-  overflow-y: auto;
-  padding:
-    calc(env(safe-area-inset-top, 0px) + var(--crt-corner, 12px) + 14px)
-    calc(env(safe-area-inset-right, 0px) + var(--crt-corner, 12px) + 14px)
-    calc(env(safe-area-inset-bottom, 0px) + 26px)
-    calc(env(safe-area-inset-left, 0px) + var(--crt-corner, 12px) + 14px);
+  /* float the sheet off every edge: the glass gets a margin all round, and
+     the rim light below reads as a convex display rather than a flat page */
+  top: calc(env(safe-area-inset-top, 0px) + var(--crt-corner, 12px) + 8px);
+  right: calc(env(safe-area-inset-right, 0px) + var(--crt-corner, 12px) + 8px);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + var(--crt-corner, 12px) + 8px);
+  left: calc(env(safe-area-inset-left, 0px) + var(--crt-corner, 12px) + 8px);
+  width: auto;
+  height: auto;
+  border: 1px solid rgb(255 246 230 / .10);
+  border-radius: clamp(18px, 5vw, 26px);
+  overflow: hidden;
+  padding: 24px 22px 20px;
+  background:
+    radial-gradient(120% 55% at 30% 0%, rgb(255 246 230 / .10), transparent 62%),
+    radial-gradient(130% 90% at 50% -20%, #191410 0%, #0d0b09 55%, #080706 100%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 246 230 / .20),
+    inset 0 2px 1px rgb(255 246 230 / .07),
+    inset 0 -1px 0 rgb(0 0 0 / .72),
+    inset 0 -24px 46px rgb(0 0 0 / .48),
+    0 30px 70px rgb(0 0 0 / .60);
 }
+html[data-layout="stack"] .menu__nav,
+html[data-layout="side"] .menu__nav { flex: 0 0 auto; }
 html[data-layout="stack"] .menu__item,
-html[data-layout="side"] .menu__item { padding: 18px 0; gap: 16px; }
+html[data-layout="side"] .menu__item {
+  padding: clamp(4px, 1.5vh, 18px) 0;
+  gap: clamp(10px, 2.2vh, 18px);
+}
 html[data-layout="stack"] .menu__label,
-html[data-layout="side"] .menu__label { font-size: clamp(30px, 8.4vw, 46px); }
+html[data-layout="side"] .menu__label {
+  font-size: clamp(18px, 4.6vh, 42px);
+  white-space: nowrap;
+}
 html[data-layout="stack"] .menu__index,
-html[data-layout="side"] .menu__index { font-size: 13px; }
+html[data-layout="side"] .menu__index { font-size: clamp(11px, 1.7vh, 13px); }
+html[data-layout="stack"] .menu__foot,
+html[data-layout="side"] .menu__foot {
+  gap: clamp(6px, 1.4vh, 16px);
+  margin-top: clamp(6px, 1.2vh, 18px);
+  padding-top: clamp(8px, 2vh, 22px);
+}
+html[data-layout="stack"] .menu__foot a,
+html[data-layout="side"] .menu__foot a { min-height: clamp(32px, 4.4vh, 44px); }
+html[data-layout="stack"] .menu__social a,
+html[data-layout="side"] .menu__social a {
+  width: clamp(32px, 4.2vh, 42px);
+  height: clamp(32px, 4.2vh, 42px);
+}
 
 /* very small phones: tighten the CTA so it clears the corner bot */
 @media (max-width: 360px) {
@@ -995,22 +1032,56 @@ html[data-layout="side"] .menu__index { font-size: 13px; }
 /* the reading overlay is transparent; keep the corner bot from floating over it */
 html.is-reading .marvin-dock { opacity: 0; pointer-events: none; }
 
+/* the copyright is the first thing to go when height gets scarce */
+@media (max-height: 700px) {
+  .menu__copy { display: none; }
+}
+
 /* short viewports (small phones, landscape): tighten the menu so the
-   contact/social/legal block stays above the fold */
+   contact/social/legal block stays above the fold without scrolling */
 @media (max-height: 620px) {
+  html[data-layout="stack"] .menu__panel,
+  html[data-layout="side"] .menu__panel {
+    padding-top: calc(env(safe-area-inset-top, 0px) + var(--crt-corner, 12px) + 12px);
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--crt-corner, 12px) + 10px);
+  }
   html[data-layout="stack"] .menu__label,
-  html[data-layout="side"] .menu__label { font-size: clamp(20px, 5.6vw, 26px); }
+  html[data-layout="side"] .menu__label { font-size: clamp(15px, 4vh, 24px); }
   html[data-layout="stack"] .menu__item,
-  html[data-layout="side"] .menu__item { padding: 10px 0; }
+  html[data-layout="side"] .menu__item { padding: clamp(2px, .8vh, 6px) 0; }
   html[data-layout="stack"] .menu__foot,
   html[data-layout="side"] .menu__foot {
-    gap: 10px; margin-top: 10px; padding-top: 12px;
+    gap: 4px; margin-top: 4px; padding-top: 6px;
   }
+  /* the 44px tap floor is too tall once the viewport is this short; 30px
+     keeps every link usable without pushing the block into the bevel */
+  html[data-layout="stack"] .menu__foot a,
+  html[data-layout="side"] .menu__foot a { min-height: 30px; }
   html[data-layout="stack"] .menu__social,
   html[data-layout="side"] .menu__social { gap: 8px; }
   html[data-layout="stack"] .menu__social a,
-  html[data-layout="side"] .menu__social a { width: 38px; height: 38px; }
+  html[data-layout="side"] .menu__social a { width: clamp(30px, 4.2vh, 38px); height: clamp(30px, 4.2vh, 38px); }
   /* on a short tube the copyright would push the legal links off the fold */
   html[data-layout="stack"] .menu__copy,
   html[data-layout="side"] .menu__copy { display: none; }
+}
+
+/* landscape phones: there is no vertical room for a stacked footer, so the
+   contact block and the social row share one line and the legal links wait
+   for a taller screen */
+@media (max-height: 520px) {
+  html[data-layout="stack"] .menu__label,
+  html[data-layout="side"] .menu__label { font-size: clamp(15px, 3.4vh, 22px); }
+  html[data-layout="stack"] .menu__item,
+  html[data-layout="side"] .menu__item { padding: 1px 0; }
+  html[data-layout="stack"] .menu__foot,
+  html[data-layout="side"] .menu__foot {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: nowrap;
+    gap: 10px;
+  }
+  html[data-layout="stack"] .menu__legal,
+  html[data-layout="side"] .menu__legal { display: none; }
 }

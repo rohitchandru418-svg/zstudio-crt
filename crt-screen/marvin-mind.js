@@ -20,7 +20,8 @@
   function alive(id) { return id === runId; }
   function wait(ms) {
     return new Promise(function (r) {
-      if (reduce || fast) { r(); return; }
+      /* muted: no voice to wait for, so the answer lands immediately */
+      if (reduce || fast || !Voice.on()) { r(); return; }
       var entry = { r: function () { clearTimeout(t); r(); } };
       var t = setTimeout(function () {
         var at = pending.indexOf(entry);
@@ -1201,7 +1202,7 @@
       api.chips(followupLabels());
     }).then(function () {
       if (!alive(id)) return;
-      api.status('waiting on you', 'ready');
+      api.status('', '');
       api.portrait('');
     }).catch(function (err) {
       if (window.console && console.warn) console.warn('[marvin] follow-up error', err);
@@ -1212,7 +1213,7 @@
   /* ----------------------------------------------------------
      the loop
      ---------------------------------------------------------- */
-  function say(text) { return api.type('marvin', text, fast ? 0 : 12); }
+  function say(text) { return api.type('marvin', text, (fast || !Voice.on()) ? 0 : 12); }
 
   function speak(text) {
     if (fast || !Voice.on()) return Promise.resolve();
@@ -1485,7 +1486,7 @@
       ? intentClarify(mission.ambiguous, id)
       : play(withContext(mission, pageCtx), id);
     return run.then(function () {
-      if (alive(id)) api.status('waiting on you', 'ready');
+      if (alive(id)) api.status('', '');
     }).catch(function (err) {
       if (window.console && console.warn) console.warn('[marvin] mind error', err);
       if (alive(id)) api.status('something broke on my side', '');
