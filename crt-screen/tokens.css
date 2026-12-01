@@ -83,3 +83,8 @@
     --fs-control: 16px;
   }
 }
+
+/* touch screens must not zoom the page when a field takes focus */
+@media (hover: none), (pointer: coarse) {
+  :root { --fs-control: 16px; }
+}

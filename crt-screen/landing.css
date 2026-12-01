@@ -697,18 +697,18 @@ html.is-lean .fx__band { animation: none; opacity: 0; }
 /* a green scan pass runs down the plate once it has landed */
 .story__scan {
   position: absolute;
-  left: -9%;
-  right: -9%;
-  top: -15%;
-  height: 15%;
+  inset: 0;
   pointer-events: none;
   opacity: 0;
-  background: linear-gradient(to bottom,
+  background-image: linear-gradient(to bottom,
     rgb(0 212 107 / 0) 0%,
     rgb(0 212 107 / .04) 50%,
     rgb(0 212 107 / .18) 84%,
     rgb(255 255 255 / .58) 97%,
     rgb(255 255 255 / 0) 100%);
+  background-repeat: no-repeat;
+  background-size: 100% 15%;
+  background-position: 0 -15%;
   mix-blend-mode: screen;
 }
 
@@ -717,10 +717,10 @@ html.is-lean .fx__band { animation: none; opacity: 0; }
 }
 
 @keyframes storyScan {
-  0% { top: -15%; opacity: 0; }
+  0% { background-position: 0 -15%; opacity: 0; }
   9% { opacity: 1; }
   80% { opacity: 1; }
-  100% { top: 100%; opacity: 0; }
+  100% { background-position: 0 100%; opacity: 0; }
 }
 
 /* the copy arrives a beat behind the print, and leaves first on close */
@@ -1084,4 +1084,59 @@ html.is-reading .marvin-dock { opacity: 0; pointer-events: none; }
   }
   html[data-layout="stack"] .menu__legal,
   html[data-layout="side"] .menu__legal { display: none; }
+}
+
+/* ------------------------------------------------------------
+   menu feedback + coarse-pointer targets
+   ------------------------------------------------------------ */
+.menu__note {
+  margin: 0;
+  min-height: 15px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  letter-spacing: var(--track-wide);
+  text-transform: uppercase;
+  color: var(--paper-70);
+  opacity: 0;
+  transition: opacity .25s ease;
+}
+.menu__note.is-on { opacity: 1; }
+
+/* a touch screen gets the full target even when the layout is desktop-wide */
+@media (hover: none), (pointer: coarse) {
+  .sound,
+  .menu-open { min-height: var(--tap); min-width: var(--tap); align-items: center; }
+  .menu-open { justify-content: flex-end; }
+  .menu__close { width: 44px; height: 44px; }
+  .menu__social a { width: 44px; height: 44px; }
+  .menu__foot a { min-height: var(--tap); display: inline-flex; align-items: center; }
+  .story__next { min-height: var(--tap); display: inline-flex; align-items: center; }
+}
+
+/* ------------------------------------------------------------
+   short screens: the reading view must fit without hiding copy
+   ------------------------------------------------------------ */
+@media (max-height: 620px) and (min-width: 700px) {
+  .story__panel {
+    grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
+    gap: clamp(18px, 3vw, 36px);
+    align-content: center;
+    overflow-y: auto;
+  }
+  .story { --plate-w: min(30vw, 210px); }
+  .story__plate { width: var(--plate-w); justify-self: end; }
+  .story__title { font-size: clamp(22px, 5.4vh, 32px); }
+  .story__eyebrow { margin-bottom: 8px; }
+  .story__meta { margin-top: 8px; }
+  .story__body { margin-top: 10px; font-size: var(--fs-sm); line-height: 1.5; }
+  .story__foot { margin-top: 12px; padding-top: 10px; }
+}
+
+@media (max-height: 620px) and (max-width: 699px) {
+  .story { --plate-w: min(38%, 150px); }
+  .story__title { font-size: clamp(22px, 6.6vw, 32px); }
+  .story__eyebrow { margin-bottom: 8px; }
+  .story__meta { margin-top: 8px; }
+  .story__body { margin-top: 10px; font-size: var(--fs-sm); line-height: 1.5; }
+  .story__foot { margin-top: 12px; padding-top: 10px; }
 }

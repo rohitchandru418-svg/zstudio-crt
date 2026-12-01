@@ -257,7 +257,7 @@
 .mv-face .marvin__body[data-emote="happy"] { animation: mv-emote-pop .64s cubic-bezier(.2,1.5,.35,1); }
 .mv-face .marvin__body[data-emote="think"] { animation: mv-emote-tilt 2.6s ease-in-out infinite; }
 .mv-face .marvin__body[data-emote="ask"] { animation: mv-emote-tilt 1.8s ease-in-out infinite; }
-.mv-face .marvin__body[data-emote="speak"] { animation: mv-emote-bob .44s ease-in-out infinite; }
+.mv-face .marvin__body[data-emote="speak"] { animation: mv-emote-bob .52s cubic-bezier(.45, 0, .55, 1) infinite; }
 
 @keyframes mv-emote-pop {
   0% { transform: scale(1); }
@@ -270,8 +270,9 @@
   50% { transform: rotate(3.5deg); }
 }
 @keyframes mv-emote-bob {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-2px); }
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  30%      { transform: translateY(calc(var(--voice, 0) * -2.6px)) rotate(calc(var(--voice, 0) * -.7deg)); }
+  68%      { transform: translateY(calc(var(--voice, 0) * -1.1px)) rotate(calc(var(--voice, 0) * .45deg)); }
 }
 
 .mv-face::after {
@@ -901,6 +902,7 @@
   .mv-caret, .mv-caret--input { animation: none; }
   .mv-typing i { animation: none; opacity: .7; }
   .mv-face .marvin__body[data-emote] { animation: none; }
+  .mv-face { animation: none; }
   .mv-panel.is-thinking .mv-face::after,
   .mv-panel.is-speaking .mv-face::after { animation: none; }
 }
@@ -1198,4 +1200,62 @@ html[data-layout="side"] .mv-close kbd { font-size: 11px; }
 
 @media (min-width: 1024px) and (min-height: 561px) {
   .mv-rail__mark { margin-top: 0; }
+}
+
+/* ------------------------------------------------------------
+   channel tune: the panes roll like a CRT changing channel,
+   with a bright line sweeping the glass and a lock on the tab
+   ------------------------------------------------------------ */
+.mv-pane.is-on { z-index: 1; }
+.mv-pane.is-leaving { z-index: 2; }
+
+.mv-body.is-tuning::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 2px;
+  z-index: 4;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgb(255 246 230 / .85), transparent);
+  box-shadow: 0 0 14px rgb(255 214 170 / .8);
+  animation: mv-tune-line .44s cubic-bezier(.3, 0, .2, 1);
+}
+
+@keyframes mv-tune-line {
+  0%   { top: 0; opacity: 0; }
+  12%  { opacity: 1; }
+  100% { top: calc(100% - 2px); opacity: 0; }
+}
+
+.mv-ch { position: relative; }
+.mv-ch::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -3px;
+  height: 1px;
+  background: currentColor;
+  opacity: .7;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform .3s cubic-bezier(.16, 1, .3, 1), opacity .2s ease;
+}
+.mv-ch[aria-selected="true"]::after { transform: scaleX(1); }
+.mv-ch:disabled::after { opacity: .15; }
+
+.mv-panel.is-tuning .mv-ch[aria-selected="true"] { animation: mv-ch-lock .44s ease; }
+@keyframes mv-ch-lock {
+  0%   { opacity: .35; transform: translateY(1px); }
+  100% { opacity: 1; transform: none; }
+}
+
+/* the head moves on the voice level, not on a fixed loop */
+.mv-face { transform-origin: 50% 60%; animation: mv-face-sway 2.7s ease-in-out infinite; }
+@keyframes mv-face-sway {
+  0%, 100% { transform: rotate(0deg) translateX(0); }
+  38%      { transform: rotate(calc(var(--voice, 0) * .8deg)) translateX(calc(var(--voice, 0) * .6px)); }
+  72%      { transform: rotate(calc(var(--voice, 0) * -.5deg)) translateX(calc(var(--voice, 0) * -.4px)); }
 }

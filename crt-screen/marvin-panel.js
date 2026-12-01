@@ -174,6 +174,8 @@
 
   var result = el('div', 'mv-pane');
   result.setAttribute('data-pane', 'result');
+  work.setAttribute('aria-hidden', 'true');
+  result.setAttribute('aria-hidden', 'true');
   var resultScroll = el('div', 'mv-pane__scroll');
   result.appendChild(resultScroll);
 
@@ -770,29 +772,92 @@
   var pinned = false;
   var portraitTimer = 0;
   var mind = null;
+  var shownPane = talk;
+  var tuneToken = 0;
+  var tuneAnims = [];
 
   function paneFor(n) { return n === 2 ? work : n === 3 ? result : talk; }
 
+  function stopTune() {
+    tuneToken += 1;
+    tuneAnims.forEach(function (a) { try { a.cancel(); } catch (e) {} });
+    tuneAnims = [];
+    body.classList.remove('is-tuning');
+    panel.classList.remove('is-tuning');
+    [talk, work, result].forEach(function (p) {
+      p.classList.remove('is-leaving');
+      p.style.opacity = '';
+      p.style.transform = '';
+      p.style.filter = '';
+      p.style.pointerEvents = '';
+      p.setAttribute('aria-hidden', p === shownPane ? 'false' : 'true');
+    });
+  }
+
+  /* a channel change is a tune, not a swap: the old pane rolls into a
+     line while the new one scans in, and a bright line sweeps the glass */
   function setChannel(n, manual) {
     if (manual && n === 1) pinned = true;
     if (n === channelNow && !manual) return;
     channelNow = n;
     var next = paneFor(n);
-    [talk, work, result].forEach(function (p) { p.classList.toggle('is-on', p === next); });
+    var prev = shownPane;
+
     Object.keys(chBtns).forEach(function (k) {
       chBtns[k].setAttribute('aria-selected', +k === n ? 'true' : 'false');
     });
     if (n >= 2) chBtns[2].disabled = false;
     if (n >= 3) chBtns[3].disabled = false;
+
+    if (next === prev) return;
+
+    stopTune();
+    var token = tuneToken;
+    shownPane = next;
+    next.classList.add('is-on');
+    next.setAttribute('aria-hidden', 'false');
+    prev.setAttribute('aria-hidden', 'true');
+    prev.classList.add('is-leaving');
+    prev.style.pointerEvents = 'none';
+
     if (n === 2) workScroll.scrollTop = workScroll.scrollHeight;
-    if (!reduce && body.animate) {
-      body.animate([
-        { opacity: 1, transform: 'scaleX(1)', filter: 'brightness(1)' },
-        { opacity: .12, transform: 'scaleX(.01)', filter: 'brightness(2.6)', offset: .46 },
-        { opacity: .12, transform: 'scaleX(.01)', filter: 'brightness(2.6)', offset: .56 },
-        { opacity: 1, transform: 'scaleX(1)', filter: 'brightness(1)' }
-      ], { duration: 400, easing: 'cubic-bezier(.3,0,.2,1)' });
+
+    if (reduce || !next.animate) {
+      prev.classList.remove('is-on', 'is-leaving');
+      prev.style.pointerEvents = '';
+      return;
     }
+
+    body.classList.add('is-tuning');
+    panel.classList.add('is-tuning');
+
+    var inAnim = next.animate([
+      { opacity: 0, transform: 'scaleY(.05)', filter: 'brightness(2.8) blur(1.2px)' },
+      { opacity: .55, transform: 'scaleY(.42)', filter: 'brightness(1.7) blur(.4px)', offset: .34 },
+      { opacity: 1, transform: 'scaleY(1)', filter: 'brightness(1) blur(0)' }
+    ], { duration: 430, easing: 'cubic-bezier(.16,1,.3,1)' });
+
+    var outAnim = prev.animate([
+      { opacity: 1, transform: 'scaleY(1)', filter: 'brightness(1)' },
+      { opacity: .35, transform: 'scaleY(.35)', filter: 'brightness(2)', offset: .55 },
+      { opacity: 0, transform: 'scaleY(.02)', filter: 'brightness(2.6)' }
+    ], { duration: 250, easing: 'cubic-bezier(.4,0,.7,1)', fill: 'forwards' });
+
+    tuneAnims = [inAnim, outAnim];
+
+    outAnim.finished.then(function () {
+      if (token !== tuneToken) return;
+      prev.classList.remove('is-on', 'is-leaving');
+      prev.style.pointerEvents = '';
+      outAnim.cancel();
+    }).catch(function () {});
+
+    inAnim.finished.then(function () {
+      if (token !== tuneToken) return;
+      body.classList.remove('is-tuning');
+      panel.classList.remove('is-tuning');
+      inAnim.cancel();
+    }).catch(function () {});
   }
 
   function setStatus(text, tone) {
@@ -839,15 +904,29 @@
     }
   }
 
-  function mouth(v) {
-    var m = faceBody.querySelector('.m-mouth');
-    if (m) m.style.setProperty('--mouth', (0.16 + Math.min(1, v) * 0.84).toFixed(3));
+  var mouthEl = null;
+
+  function mouth(v, shape) {
+    if (!mouthEl) mouthEl = faceBody.querySelector('.m-mouth');
+    if (!mouthEl) return;
+    var e = Math.max(0, Math.min(1, v || 0));
+    mouthEl.style.setProperty('--mouth', (0.12 + e * 0.88).toFixed(3));
+    if (shape && mouthEl.getAttribute('data-viseme') !== shape) mouthEl.setAttribute('data-viseme', shape);
+    panel.style.setProperty('--voice', e.toFixed(3));
   }
 
   function speaking(on) {
     panel.classList.toggle('is-speaking', !!on);
-    if (on) faceBody.setAttribute('data-emote', 'speak');
-    else if (faceBody.getAttribute('data-emote') === 'speak') faceBody.setAttribute('data-emote', '');
+    if (on) {
+      faceBody.setAttribute('data-emote', 'speak');
+      return;
+    }
+    if (faceBody.getAttribute('data-emote') === 'speak') faceBody.setAttribute('data-emote', '');
+    panel.style.setProperty('--voice', '0');
+    if (mouthEl) {
+      mouthEl.removeAttribute('data-viseme');
+      mouthEl.style.setProperty('--mouth', '0.12');
+    }
   }
 
   /* ---- the trace ---- */
@@ -1772,7 +1851,7 @@
         document.head.appendChild(l);
       }
       var s = document.createElement('script');
-      s.src = 'marvin-mind.js?v=21';
+      s.src = 'marvin-mind.js?v=22';
       s.async = true;
       s.onload = function () {
         if (window.__marvinMind) resolve(window.__marvinMind);

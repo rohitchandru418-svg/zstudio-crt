@@ -6,8 +6,8 @@
 (function () {
   if (window.__marvin) return;
 
-  var PANEL_CSS = 'marvin-panel.css?v=66';
-  var PANEL_JS = 'marvin-panel.js?v=62';
+  var PANEL_CSS = 'marvin-panel.css?v=67';
+  var PANEL_JS = 'marvin-panel.js?v=63';
 
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -153,7 +153,11 @@
 
       '<g class="m-mouth">' +
         '<rect class="m-mouth__l m-mouth__l--idle" x="40.7" y="55.6" width="6.6" height="1.7" rx=".85" fill="#ffd7a4" fill-opacity=".36"/>' +
-        '<ellipse class="m-mouth__l m-mouth__l--speak" cx="44" cy="56.4" rx="3.1" ry="2.2" fill="#ffd7a4" fill-opacity=".62"/>' +
+        '<g class="m-mouth__l m-mouth__l--speak">' +
+          '<ellipse cx="44" cy="56.3" rx="5.2" ry="3.2" fill="#0a0705" fill-opacity=".9" stroke="#ffd7a4" stroke-opacity=".55" stroke-width=".7"/>' +
+          '<ellipse cx="44" cy="58.0" rx="2.7" ry="1.2" fill="#ffb469" fill-opacity=".55"/>' +
+          '<path d="M38.6 54.9 Q44 54.0 49.4 54.9" fill="none" stroke="#fff1dc" stroke-opacity=".6" stroke-width=".7" stroke-linecap="round"/>' +
+        '</g>' +
         '<path class="m-mouth__l m-mouth__l--happy" d="M39.7 55.2 Q44 60.1 48.3 55.2" fill="none" stroke="#ffd7a4" stroke-opacity=".6" stroke-width="1.6" stroke-linecap="round"/>' +
         '<ellipse class="m-mouth__l m-mouth__l--shock" cx="44" cy="57.6" rx="2" ry="2.6" fill="#ffd7a4" fill-opacity=".55"/>' +
       '</g>' +

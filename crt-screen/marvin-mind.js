@@ -49,6 +49,7 @@
     var STORE = 'marvin.voice.v1';
     var cfg = { on: true, uri: '', rate: 0.98, pitch: 0.88 };
     var mouthRaf = 0, mouthLevel = 0, speaking = false;
+    var visTimer = 0, visShape = 'ah', activePart = '';
 
     try {
       var saved = JSON.parse(localStorage.getItem(STORE) || 'null');
@@ -86,26 +87,48 @@
       return list[0];
     }
 
-    /* the mouth is driven by real word boundaries where the engine
-       provides them, and by a synthetic envelope where it does not */
-    function tick(strength) {
-      mouthLevel = Math.min(1, (strength || 0.7));
+    /* the mouth is driven by the word boundaries: each word runs through
+       its own vowels and consonants, and the level decays between words */
+    function shapeFor(ch) {
+      ch = (ch || '').toLowerCase();
+      if ('a\u00e0\u00e1\u00e2\u00e4'.indexOf(ch) >= 0) return 'ah';
+      if ('e\u00e9\u00e8\u00ea\u00ef\u00ec\u00edy'.indexOf(ch) >= 0) return 'ee';
+      if ('o\u00f3\u00f2\u00f4\u00f6'.indexOf(ch) >= 0) return 'oh';
+      if ('u\u00fa\u00f9\u00fb\u00fcw'.indexOf(ch) >= 0) return 'oo';
+      if ('mbp'.indexOf(ch) >= 0) return 'mm';
+      if ('fv'.indexOf(ch) >= 0) return 'fv';
+      if ('tdnl'.indexOf(ch) >= 0) return 'nn';
+      return 'ah';
+    }
+
+    function tick(strength, shape) {
+      mouthLevel = Math.min(1, strength == null ? 0.7 : strength);
+      if (shape) visShape = shape;
       if (mouthRaf) return;
       (function decay() {
         mouthLevel *= 0.86;
-        if (api) api.mouth(mouthLevel);
+        if (api) api.mouth(mouthLevel, visShape);
         if (mouthLevel > 0.04) mouthRaf = requestAnimationFrame(decay);
-        else { mouthRaf = 0; if (api) api.mouth(0); }
+        else { mouthRaf = 0; if (api) api.mouth(0, 'mm'); }
       })();
     }
 
-    function envelope(ms) {
-      var t0 = performance.now();
-      (function step() {
+    function visemeRun(text, total) {
+      var chars = String(text).toLowerCase().replace(/[^a-z0-9]/g, '').split('');
+      if (!chars.length) return;
+      clearTimeout(visTimer);
+      var i = 0;
+      var step = Math.max(56, Math.min(110, (total || 320) / chars.length));
+      (function next() {
         if (!speaking) return;
-        var t = (performance.now() - t0) / 1000;
-        tick(0.55 + 0.4 * Math.abs(Math.sin(t * 11.3)));
-        if (performance.now() - t0 < ms) mouthRaf = requestAnimationFrame(step);
+        var shape = shapeFor(chars[i]);
+        var energy = (shape === 'mm' || shape === 'fv')
+          ? 0.42
+          : 0.66 + 0.3 * ((i * 3) % 5) / 4;
+        tick(energy, shape);
+        i += 1;
+        if (i < chars.length) visTimer = setTimeout(next, step);
+        else visTimer = setTimeout(function () { if (speaking) tick(0.22, 'mm'); }, step * 1.5);
       })();
     }
 
@@ -131,16 +154,34 @@
         u.pitch = cfg.pitch;
         u.volume = 1;
         if (hooks.start && i === 0) hooks.start();
-        u.onboundary = function () { tick(0.9); };
-        u.onstart = function () { if (!synth.__boundaryOk) envelope(900); };
+        u.onboundary = function (e) {
+          if (e && typeof e.charIndex === 'number') {
+            var word = part.slice(e.charIndex).match(/^[^\s]+/);
+            if (word) {
+              var letters = word[0].replace(/[^a-z0-9]/gi, '').length;
+              visemeRun(word[0], Math.max(160, letters * 66));
+            }
+          } else {
+            tick(0.9, null);
+          }
+        };
+        u.onstart = function () {
+          activePart = part;
+          setTimeout(function () {
+            if (!speaking || activePart !== part) return;
+            var letters = part.replace(/[^a-z0-9]/gi, '').length;
+            visemeRun(part, Math.max(900, letters * 66));
+          }, 320);
+        };
         u.onend = function () {
           done++;
+          clearTimeout(visTimer);
           if (done >= parts.length) {
             speaking = false;
-            if (api) { api.speaking(false); api.mouth(0); }
+            if (api) { api.speaking(false); api.mouth(0, 'mm'); }
             if (hooks.end) hooks.end();
           } else {
-            setTimeout(function () { tick(0.5); }, 90);
+            setTimeout(function () { tick(0.3, 'mm'); }, 90);
           }
         };
         u.onerror = u.onend;
@@ -151,8 +192,10 @@
     function cancel() {
       if (!synth) return;
       speaking = false;
+      activePart = '';
+      clearTimeout(visTimer);
       try { synth.cancel(); } catch (e) {}
-      if (api) { api.speaking(false); api.mouth(0); }
+      if (api) { api.speaking(false); api.mouth(0, 'mm'); }
     }
 
     return {

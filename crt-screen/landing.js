@@ -3010,6 +3010,26 @@
     var artHost = document.getElementById('storyArt');
     var lastFocus = null;
     var closing = 0;
+    var inertEls = null;
+
+    /* the reading view owns the tube: take the rest of the page out of the
+       tab order and the accessibility tree while it is open */
+    function setBackgroundInert(on) {
+      if (!inertEls) {
+        inertEls = [
+          document.querySelector('.hud__top'),
+          document.querySelector('.hero'),
+          document.getElementById('ctaFloat'),
+          document.getElementById('menu'),
+          document.querySelector('.marvin-dock'),
+          document.getElementById('shelfIndex')
+        ].filter(Boolean);
+      }
+      for (var i = 0; i < inertEls.length; i += 1) {
+        if (on) inertEls[i].setAttribute('inert', '');
+        else inertEls[i].removeAttribute('inert');
+      }
+    }
 
     /* the plate is the same print, redrawn at reading size */
     function plateFor(work, index) {
@@ -3058,6 +3078,7 @@
 
       root.setAttribute('aria-hidden', 'false');
       root.classList.add('is-open');
+      setBackgroundInert(true);
       if (closeBtn) closeBtn.focus({ preventScroll: true });
 
       if (reduceMotion.matches) {
@@ -3085,6 +3106,7 @@
         : null;
 
       root.classList.add('is-closing');
+      setBackgroundInert(false);
       if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
 
       if (plate && home && !reduceMotion.matches) {
@@ -3123,6 +3145,15 @@
       });
       document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape' || e.key === 'Esc') close();
+        if (e.key !== 'Tab' || !storyOpen) return;
+        var f = root.querySelectorAll('a[href], button, [tabindex]:not([tabindex="-1"])');
+        if (!f.length) return;
+        var first = f[0], last = f[f.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault(); last.focus({ preventScroll: true });
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault(); first.focus({ preventScroll: true });
+        }
       });
     }
 
@@ -3132,6 +3163,27 @@
   (function menu() {
     var open = false;
     var lastFocus = null;
+    var noteEl = document.getElementById('menuNote');
+    var noteTimer = 0;
+
+    function note(msg) {
+      if (!noteEl) return;
+      noteEl.textContent = msg;
+      noteEl.classList.add('is-on');
+      clearTimeout(noteTimer);
+      noteTimer = setTimeout(function () { noteEl.classList.remove('is-on'); }, 2800);
+    }
+
+    /* "Works" is the shelf, so open a print instead of pretending to navigate */
+    function openFirstWork() {
+      if (stage.open) return;
+      var pick = null;
+      for (var i = 0; i < cards.length; i += 1) {
+        if (!WORKS[cards[i].i].about) { pick = cards[i]; break; }
+      }
+      if (!pick) pick = cards[0];
+      if (pick) openStage(pick);
+    }
 
     function setOpen(next) {
       open = next;
@@ -3148,7 +3200,9 @@
         if (first) first.focus({ preventScroll: true });
       } else {
         Sound.hover();
-        if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
+        /* a programmatic open has no focused trigger, so fall back to the button */
+        var back = lastFocus && lastFocus !== document.body && lastFocus.focus ? lastFocus : menuBtn;
+        if (back && back.focus) back.focus({ preventScroll: true });
       }
     }
 
@@ -3160,10 +3214,34 @@
         setOpen(false);
         return;
       }
-      if (e.target.closest('[data-menu-link]')) {
-        e.preventDefault();
-        setOpen(false);
+      var soon = e.target.closest('[data-soon]');
+      var link = e.target.closest('[data-menu-link]');
+      if (!link && !soon) return;
+      e.preventDefault();
+
+      if (link) {
+        var action = link.getAttribute('data-menu-action');
+        var labelEl = link.querySelector('.menu__label');
+        var label = labelEl ? labelEl.textContent : '';
+        if (action === 'works') {
+          setOpen(false);
+          setTimeout(openFirstWork, 120);
+          return;
+        }
+        if (action === 'build') {
+          setOpen(false);
+          if (window.__marvin) window.__marvin.open({ intent: 'brief' });
+          return;
+        }
+        if (action === 'contact') {
+          setOpen(false);
+          window.location.href = 'mailto:hello@minsky.in';
+          return;
+        }
+        note((link.getAttribute('data-soon') || label) + ' — coming soon.');
+        return;
       }
+      note(soon.getAttribute('data-soon') + ' — coming soon.');
     });
 
     document.addEventListener('keydown', function (e) {
