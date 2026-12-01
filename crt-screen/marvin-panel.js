@@ -1274,11 +1274,14 @@
     var form = el('form', 'lead-form');
     form.noValidate = true;
 
+    var AUTOCOMPLETE = { name: 'name', email: 'email', company: 'organization' };
+
     function field(labelText, name, type, placeholder, required) {
       var label = el('label', 'lead-field');
       label.appendChild(el('span', 'lead-field__label', labelText + (required ? ' *' : '')));
       var input = el('input', 'lead-field__input');
       input.type = type; input.name = name; input.placeholder = placeholder || '';
+      input.autocomplete = AUTOCOMPLETE[name] || 'off';
       if (required) input.required = true;
       label.appendChild(input);
       return { wrap: label, input: input };
@@ -1297,6 +1300,8 @@
     msgWrap.appendChild(el('span', 'lead-field__label', 'What should we look at first?'));
     var msg = el('textarea', 'lead-field__input lead-field__textarea');
     msg.name = 'message';
+    msg.rows = 3;
+    msg.autocomplete = 'off';
     msg.value = 'I want to talk about ' + a.title + '.';
     msgWrap.appendChild(msg);
     form.appendChild(msgWrap);
@@ -1323,12 +1328,14 @@
     consent.appendChild(el('span', null, 'Minsky can reply to this email about the brief.'));
     form.appendChild(consent);
 
-    var submit = el('button', 'ar__btn lead-submit', 'Send brief');
+    var submit = el('button', 'ar__btn ar__btn--primary lead-submit', 'Send brief');
     submit.type = 'submit';
     var err = el('p', 'lead-error');
     err.hidden = true;
-    form.appendChild(submit);
-    form.appendChild(err);
+    var actions = el('div', 'lead-actions');
+    actions.appendChild(submit);
+    actions.appendChild(err);
+    form.appendChild(actions);
     sec.appendChild(form);
 
     var success = el('div', 'lead-success');
@@ -1373,7 +1380,7 @@
         success.appendChild(el('p', 'lead-success__text', sent
           ? 'Minsky has the brief. We will reply by email.'
           : 'Open the email draft to send it, or copy the brief into your own mail.'));
-        var mail = el('a', 'ar__btn', 'Open email draft');
+        var mail = el('a', 'ar__btn ar__btn--primary', 'Open email draft');
         mail.href = leadMailto(lead);
         var copy = el('button', 'ar__btn', 'Copy brief');
         copy.type = 'button';
@@ -1383,8 +1390,10 @@
           if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(md).then(done, done);
           else done();
         });
-        success.appendChild(mail);
-        success.appendChild(copy);
+        var acts = el('div', 'lead-success__act');
+        acts.appendChild(mail);
+        acts.appendChild(copy);
+        success.appendChild(acts);
         success.appendChild(el('p', 'lead-note', 'Or email ' + HUMAN_EMAIL + ' directly.'));
         fireLead(lead, sent);
       }
@@ -1887,7 +1896,7 @@
       if (!document.querySelector('link[data-marvin-mind]')) {
         var l = document.createElement('link');
         l.rel = 'stylesheet';
-        l.href = 'marvin-mind.css?v=13';
+        l.href = 'marvin-mind.css?v=15';
         l.setAttribute('data-marvin-mind', '');
         document.head.appendChild(l);
       }
