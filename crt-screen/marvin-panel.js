@@ -1896,7 +1896,7 @@
       if (!document.querySelector('link[data-marvin-mind]')) {
         var l = document.createElement('link');
         l.rel = 'stylesheet';
-        l.href = 'marvin-mind.css?v=15';
+        l.href = 'marvin-mind.css?v=16';
         l.setAttribute('data-marvin-mind', '');
         document.head.appendChild(l);
       }

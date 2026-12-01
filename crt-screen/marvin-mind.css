@@ -667,6 +667,7 @@
 .lead-form {
   display: grid;
   gap: 14px;
+  max-width: 720px;
   margin-top: 20px;
 }
 
