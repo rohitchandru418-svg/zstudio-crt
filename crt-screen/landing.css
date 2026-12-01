@@ -353,7 +353,7 @@ html[data-layout="stack"] .hero .cta { display: none; }
 html.is-reading .cta--float { opacity: 0; pointer-events: none; }
 
 /* ------------------------------------------------------------
-   menu — a printed index sheet laid over the glass
+   menu — a dark drawer that runs to the glass edges
    ------------------------------------------------------------ */
 .menu {
   position: absolute;
@@ -374,113 +374,85 @@ html.is-reading .cta--float { opacity: 0; pointer-events: none; }
 .menu__scrim {
   position: absolute;
   inset: 0;
-  background:
-    radial-gradient(120% 90% at 84% 50%, rgb(0 0 0 / .12), transparent 58%),
-    rgb(6 5 4 / .62);
-  backdrop-filter: blur(6px) saturate(.85);
-  -webkit-backdrop-filter: blur(6px) saturate(.85);
+  background: rgb(6 5 4 / .66);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
   opacity: 0;
   transition: opacity .5s ease;
   will-change: opacity;
 }
 .menu.is-open .menu__scrim { opacity: 1; }
 
+/* the drawer fills the glass top to bottom; the tube's barrel clip does the
+   shaping, so the padding (not an inset) keeps the content off the curve */
 .menu__panel {
   position: absolute;
-  top: calc(var(--crt-corner, 12px) + 6px);
-  right: calc(var(--crt-corner, 12px) + 6px);
-  bottom: calc(var(--crt-corner, 12px) + 6px);
-  width: min(470px, 88vw);
-  padding: clamp(22px, 3.6vh, 34px) clamp(20px, 2.8vw, 34px) clamp(16px, 2.6vh, 26px) calc(clamp(20px, 2.8vw, 34px) + 26px);
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(440px, 88vw);
+  /* the close button needs extra clearance: the barrel corner cuts in as it
+     meets the screen edge, so 20px of padding keeps it inside the glass */
+  padding:
+    calc(var(--crt-corner, 12px) + 20px)
+    calc(var(--crt-corner, 12px) + 18px)
+    calc(var(--crt-corner, 12px) + 12px)
+    clamp(22px, 2.6vw, 34px);
   display: flex;
   flex-direction: column;
-  color: var(--ink);
-  background:
-    radial-gradient(85% 55% at 18% -6%, rgb(255 255 255 / .34), transparent 62%),
-    repeating-linear-gradient(0deg, rgb(10 9 8 / .02) 0 1px, transparent 1px 3px),
-    linear-gradient(180deg, #eee6d8 0%, #e8dece 62%, #e0d5c4 100%);
-  border: 1px solid rgb(10 9 8 / .42);
-  border-radius: 4px 22px 22px 4px;
-  box-shadow:
-    -9px 0 0 -4px #d5c9b4,
-    -26px 0 60px rgb(0 0 0 / .5),
-    inset 12px 0 24px -20px rgb(10 9 8 / .6),
-    inset 1px 0 0 rgb(255 255 255 / .6);
+  background: linear-gradient(180deg, rgb(14 12 10 / .97), rgb(9 8 7 / .99));
+  border-left: 1px solid var(--line);
+  box-shadow: -26px 0 70px rgb(0 0 0 / .55);
   transform: translateX(100%);
   transition: transform .66s cubic-bezier(.16, 1, .3, 1);
   overflow: hidden auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: rgb(10 9 8 / .25) transparent;
+  scrollbar-color: rgb(239 232 220 / .22) transparent;
 }
 .menu.is-open .menu__panel { transform: none; }
-
-/* the bound edge of the sheet */
-.menu__spine {
-  position: absolute;
-  left: 0; top: 0; bottom: 0;
-  width: 26px;
-  padding: 20px 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: space-between;
-  writing-mode: vertical-rl;
-  transform: rotate(180deg);
-  border-right: 1px solid rgb(10 9 8 / .16);
-  background: linear-gradient(180deg, rgb(10 9 8 / .045), transparent 26%, transparent 74%, rgb(10 9 8 / .045));
-  font-family: var(--font-mono);
-  font-size: 9px;
-  letter-spacing: .32em;
-  text-transform: uppercase;
-  color: rgb(10 9 8 / .46);
-  user-select: none;
-}
-.menu__spine b { font-weight: 600; color: rgb(10 9 8 / .72); }
-.menu__spine i { font-style: normal; }
 
 .menu__head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px;
   flex: none;
-  padding-bottom: clamp(8px, 1.4vh, 14px);
+  padding-bottom: clamp(10px, 1.8vh, 18px);
 }
-.menu__eyebrow {
+/* the "coming soon" reply sits opposite the close, so it never opens a hole
+   in the footer */
+.menu__note {
+  min-width: 0;
   margin: 0;
-  display: flex;
-  align-items: center;
-  gap: 10px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: .22em;
+  font-size: var(--fs-2xs);
+  letter-spacing: var(--track-wide);
   text-transform: uppercase;
-  color: rgb(10 9 8 / .68);
+  color: var(--paper-55);
+  opacity: 0;
+  transition: opacity .25s ease;
 }
-.menu__eyebrow::after {
-  content: '';
-  width: 34px;
-  height: 1px;
-  background: rgb(10 9 8 / .28);
-}
-.menu__eyebrow i { font-style: normal; color: rgb(10 9 8 / .38); letter-spacing: .16em; }
+.menu__note.is-on { opacity: 1; }
 .menu__close {
-  width: 38px;
-  height: 38px;
+  width: 40px;
+  height: 40px;
   flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid rgb(10 9 8 / .38);
+  border: 1px solid var(--paper-35);
   border-radius: 50%;
-  background: transparent;
-  color: var(--ink);
+  background: rgb(255 244 226 / .04);
+  color: var(--paper);
   cursor: pointer;
   transition: color .3s ease, background .3s ease, border-color .3s ease;
 }
-.menu__close svg { width: 14px; height: 14px; display: block; }
-.menu__close:hover { color: #efe8dc; background: var(--ink); border-color: var(--ink); }
+.menu__close svg { width: 15px; height: 15px; display: block; }
+.menu__close:hover { color: var(--ink); background: var(--paper); border-color: var(--paper); }
 
 .menu__nav {
   margin-top: auto;
@@ -492,13 +464,13 @@ html.is-reading .cta--float { opacity: 0; pointer-events: none; }
 .menu__item {
   position: relative;
   display: grid;
-  grid-template-columns: 30px minmax(0, 1fr) auto;
+  grid-template-columns: 28px minmax(0, 1fr) 22px;
+  column-gap: 12px;
   align-items: center;
-  gap: clamp(10px, 1.3vw, 16px);
-  padding: clamp(8px, 1.6vh, 14px) 0;
-  border-top: 1px solid rgb(10 9 8 / .2);
+  padding: clamp(10px, 1.9vh, 17px) 0;
+  border-top: 1px solid var(--line);
   text-decoration: none;
-  color: var(--ink);
+  color: var(--paper);
   opacity: 0;
   transform: translateY(12px);
   transition:
@@ -510,14 +482,14 @@ html.is-reading .cta--float { opacity: 0; pointer-events: none; }
 .menu__item::before {
   content: '';
   position: absolute;
-  inset: -1px -16px;
-  background: var(--ink);
+  inset: -1px -14px;
+  background: var(--paper);
   opacity: 0;
   transition: opacity .28s ease;
   z-index: 0;
 }
 .menu__item > * { position: relative; z-index: 1; }
-.menu__item:last-child { border-bottom: 1px solid rgb(10 9 8 / .2); }
+.menu__item:last-child { border-bottom: 1px solid var(--line); }
 .menu.is-open .menu__item { opacity: 1; transform: none; }
 .menu.is-open .menu__item:nth-child(1) { transition-delay: .07s; }
 .menu.is-open .menu__item:nth-child(2) { transition-delay: .12s; }
@@ -528,7 +500,7 @@ html.is-reading .cta--float { opacity: 0; pointer-events: none; }
 .menu__item:focus-visible {
   padding-left: 10px;
   border-color: transparent;
-  color: #efe8dc;
+  color: var(--ink);
 }
 .menu__item:hover::before,
 .menu__item:focus-visible::before { opacity: 1; }
@@ -537,126 +509,97 @@ html.is-reading .cta--float { opacity: 0; pointer-events: none; }
   font-family: var(--font-mono);
   font-size: 10.5px;
   letter-spacing: .16em;
-  color: rgb(10 9 8 / .42);
+  color: var(--text-3);
   transition: color .3s ease;
 }
 .menu__label {
-  display: block;
-  font-size: clamp(23px, 2.2vw, 30px);
-  line-height: 1.02;
+  font-size: clamp(24px, 2.3vw, 32px);
+  line-height: 1.05;
   letter-spacing: -.025em;
   font-weight: 400;
   transition: color .3s ease;
 }
-.menu__meta {
-  display: block;
-  margin-top: 5px;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: .15em;
-  text-transform: uppercase;
-  color: rgb(10 9 8 / .48);
-  transition: color .3s ease;
-}
 .menu__item:hover .menu__index,
-.menu__item:focus-visible .menu__index { color: rgb(239 232 220 / .6); }
-.menu__item:hover .menu__meta,
-.menu__item:focus-visible .menu__meta { color: rgb(239 232 220 / .62); }
-
-.menu__end { display: flex; align-items: center; gap: 9px; }
+.menu__item:focus-visible .menu__index { color: rgb(10 9 8 / .55); }
 .menu__go {
-  font-size: 20px;
+  justify-self: end;
+  font-size: 18px;
   line-height: 1;
-  color: rgb(10 9 8 / .28);
+  color: var(--text-3);
   transform: translate(-3px, 3px);
   transition: transform .4s cubic-bezier(.16,1,.3,1), color .3s ease;
 }
 .menu__item:hover .menu__go,
-.menu__item:focus-visible .menu__go { color: #efe8dc; transform: none; }
-.menu__tag {
-  font-style: normal;
-  font-family: var(--font-mono);
-  font-size: 8.5px;
-  letter-spacing: .18em;
-  text-transform: uppercase;
-  padding: 3px 5px 2px;
-  border: 1px solid rgb(10 9 8 / .36);
-  color: rgb(10 9 8 / .5);
-  transform: rotate(-6deg);
-  transition: color .3s ease, border-color .3s ease;
-}
-.menu__item:hover .menu__tag,
-.menu__item:focus-visible .menu__tag { color: rgb(239 232 220 / .66); border-color: rgb(239 232 220 / .4); }
+.menu__item:focus-visible .menu__go { color: var(--ink); transform: none; }
 
 .menu__foot {
   flex: none;
-  margin-top: clamp(12px, 2vh, 20px);
-  padding-top: clamp(10px, 1.6vh, 16px);
-  border-top: 1px dashed rgb(10 9 8 / .32);
+  margin-top: clamp(14px, 2.4vh, 26px);
+  padding-top: clamp(12px, 2vh, 20px);
+  border-top: 1px solid var(--line);
   display: flex;
   flex-direction: column;
-  gap: clamp(7px, 1.2vh, 11px);
+  gap: clamp(10px, 1.8vh, 16px);
 }
+/* 40px = the 28px index column + its 12px gap, so the address sits on the
+   same left edge as every label above it */
 .menu__contact {
   display: grid;
-  grid-template-columns: 38px minmax(0, 1fr);
-  gap: 6px 10px;
-  align-items: center;
+  grid-template-columns: 40px minmax(0, 1fr);
+  row-gap: 6px;
+  align-items: baseline;
 }
 .menu__fl {
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 9px;
   letter-spacing: .18em;
   text-transform: uppercase;
-  color: rgb(10 9 8 / .4);
+  color: var(--text-3);
 }
 .menu__contact a {
   width: max-content;
   max-width: 100%;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 11.5px;
   letter-spacing: .03em;
-  color: var(--ink);
+  color: var(--paper-70);
   text-decoration: none;
   border-bottom: 1px solid transparent;
-  transition: border-color .3s ease;
+  transition: color .3s ease, border-color .3s ease;
 }
-.menu__contact a:hover { border-bottom-color: currentColor; }
+.menu__contact a:hover { color: var(--paper); border-bottom-color: currentColor; }
 .menu__social { display: flex; gap: 8px; }
 .menu__social a {
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid rgb(10 9 8 / .3);
-  border-radius: 3px;
-  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  color: var(--paper-70);
   transition: color .3s ease, background .3s ease, border-color .3s ease;
 }
 .menu__social a svg { width: 15px; height: 15px; display: block; }
-.menu__social a:hover { color: #efe8dc; background: var(--ink); border-color: var(--ink); }
+.menu__social a:hover { color: var(--ink); background: var(--paper); border-color: var(--paper); }
 .menu__legal { display: flex; flex-wrap: wrap; gap: 6px 18px; }
 .menu__legal a {
   font-family: var(--font-mono);
   font-size: 9.5px;
   letter-spacing: .16em;
   text-transform: uppercase;
-  color: rgb(10 9 8 / .48);
+  color: var(--text-3);
   text-decoration: none;
   transition: color .3s ease;
 }
-.menu__legal a:hover { color: var(--ink); }
+.menu__legal a:hover { color: var(--paper); }
 .menu__copy {
   margin: 0;
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
   font-family: var(--font-mono);
   font-size: 9.5px;
   letter-spacing: .13em;
   text-transform: uppercase;
-  color: rgb(10 9 8 / .4);
+  color: var(--text-3);
 }
 
 /* ------------------------------------------------------------
@@ -1051,12 +994,6 @@ html[data-layout="side"] .story__close {
   top: calc(var(--pad) + env(safe-area-inset-top, 0px));
   right: calc(var(--pad) + env(safe-area-inset-right, 0px));
 }
-html[data-layout="stack"] .menu__panel,
-html[data-layout="side"] .menu__panel {
-  padding-top: calc(var(--pad) + env(safe-area-inset-top, 0px));
-  padding-right: calc(var(--pad) + env(safe-area-inset-right, 0px));
-}
-
 /* menu: close and contact links meet the touch floor too */
 html[data-layout="stack"] .menu__close,
 html[data-layout="side"] .menu__close {
@@ -1104,49 +1041,46 @@ html[data-layout="stack"] .cta--float {
 html[data-layout="stack"] .cta { padding: 9px 9px 9px 16px; gap: 9px; letter-spacing: .05em; }
 html[data-layout="stack"] .cta__arrow { width: 22px; height: 22px; }
 
-/* full-screen menu filling the CRT glass.
-   The tube's inner bevel shadow eats ~120px from every edge, so the panel
-   keeps a generous inset and never scrolls: the type scales with viewport
-   height instead, so the whole menu always fits the glass. */
+/* on a phone the drawer is a dark card floating inside the glass: the bevel
+   eats the outer edge, so the card insets past it and keeps its own outline */
 html[data-layout="stack"] .menu__panel,
 html[data-layout="side"] .menu__panel {
-  /* float the sheet off every edge: the glass gets a margin all round, and
-     the rim light below reads as a convex display rather than a flat page */
   top: calc(env(safe-area-inset-top, 0px) + var(--crt-corner, 12px) + 8px);
   right: calc(env(safe-area-inset-right, 0px) + var(--crt-corner, 12px) + 8px);
   bottom: calc(env(safe-area-inset-bottom, 0px) + var(--crt-corner, 12px) + 8px);
   left: calc(env(safe-area-inset-left, 0px) + var(--crt-corner, 12px) + 8px);
   width: auto;
   height: auto;
-  border: 1px solid rgb(10 9 8 / .35);
+  border: 1px solid rgb(255 246 230 / .10);
   border-radius: clamp(18px, 5vw, 26px);
   overflow: hidden auto;
-  padding: 20px 20px 18px;
+  padding: 24px 22px 20px;
   background:
-    radial-gradient(85% 55% at 20% -8%, rgb(255 255 255 / .34), transparent 62%),
-    repeating-linear-gradient(0deg, rgb(10 9 8 / .02) 0 1px, transparent 1px 3px),
-    linear-gradient(180deg, #eee6d8 0%, #e7ddcc 68%, #dfd4c2 100%);
+    radial-gradient(120% 55% at 30% 0%, rgb(255 246 230 / .10), transparent 62%),
+    radial-gradient(130% 90% at 50% -20%, #191410 0%, #0d0b09 55%, #080706 100%);
   box-shadow:
-    -6px 0 0 -4px #d5c9b4,
-    0 26px 60px rgb(0 0 0 / .55),
-    inset 0 1px 0 rgb(255 255 255 / .6);
-  color: var(--ink);
+    inset 0 1px 0 rgb(255 246 230 / .20),
+    inset 0 2px 1px rgb(255 246 230 / .07),
+    inset 0 -1px 0 rgb(0 0 0 / .72),
+    inset 0 -24px 46px rgb(0 0 0 / .48),
+    0 30px 70px rgb(0 0 0 / .60);
+  color: var(--paper);
 }
-/* the sheet keeps a clean edge on a phone; the spine is desktop furniture */
-html[data-layout="stack"] .menu__spine,
-html[data-layout="side"] .menu__spine { display: none; }
 html[data-layout="stack"] .menu__nav,
 html[data-layout="side"] .menu__nav { flex: 0 0 auto; }
 html[data-layout="stack"] .menu__item,
 html[data-layout="side"] .menu__item {
-  padding: clamp(4px, 1.5vh, 18px) 0;
-  gap: clamp(10px, 2.2vh, 18px);
+  grid-template-columns: 24px minmax(0, 1fr) 20px;
+  column-gap: 10px;
+  padding: clamp(6px, 1.6vh, 16px) 0;
 }
 html[data-layout="stack"] .menu__label,
 html[data-layout="side"] .menu__label {
-  font-size: clamp(18px, 4.6vh, 42px);
+  font-size: clamp(20px, 4.4vh, 36px);
   white-space: nowrap;
 }
+html[data-layout="stack"] .menu__contact,
+html[data-layout="side"] .menu__contact { grid-template-columns: 34px minmax(0, 1fr); }
 html[data-layout="stack"] .menu__index,
 html[data-layout="side"] .menu__index { font-size: clamp(11px, 1.7vh, 13px); }
 html[data-layout="stack"] .menu__foot,
@@ -1232,44 +1166,27 @@ html.is-reading .marvin-dock { opacity: 0; pointer-events: none; }
 }
 
 /* ------------------------------------------------------------
-   menu feedback + coarse-pointer targets
+   menu targets
    ------------------------------------------------------------ */
-.menu__note {
-  margin: 0;
-  min-height: 15px;
-  font-family: var(--font-mono);
-  font-size: var(--fs-2xs);
-  letter-spacing: var(--track-wide);
-  text-transform: uppercase;
-  color: rgb(10 9 8 / .55);
-  opacity: 0;
-  transition: opacity .25s ease;
-}
-.menu__note.is-on { opacity: 1; }
 
-/* short desktop window: tighten the sheet before dropping any content */
+/* short desktop window: tighten the rows before dropping anything */
 @media (max-height: 800px) {
-  html[data-layout="desktop"] .menu__panel { padding-top: 24px; padding-bottom: 18px; }
-  html[data-layout="desktop"] .menu__item { padding: 8px 0; }
+  html[data-layout="desktop"] .menu__item { padding: 9px 0; }
   html[data-layout="desktop"] .menu__label { font-size: clamp(21px, 1.9vw, 27px); }
-  html[data-layout="desktop"] .menu__foot { gap: 7px; margin-top: 10px; padding-top: 10px; }
+  html[data-layout="desktop"] .menu__foot { gap: 8px; margin-top: 12px; padding-top: 12px; }
   html[data-layout="desktop"] .menu__social a { width: 32px; height: 32px; }
 }
 
-/* very short desktop window: the sheet stamp is the first casualty */
+/* very short desktop window: the copyright is the first casualty */
 @media (max-height: 745px) {
-  html[data-layout="desktop"] .menu__panel { padding-bottom: 14px; }
   html[data-layout="desktop"] .menu__foot { gap: 6px; }
   html[data-layout="desktop"] .menu__copy { display: none; }
 }
 
-/* short tube: the row descriptions are the first thing to go so the whole
-   index still fits without a scrollbar */
+/* short tube: tighten the rows so the whole menu still fits without a scrollbar */
 @media (max-height: 660px) {
-  html[data-layout="stack"] .menu__meta,
-  html[data-layout="side"] .menu__meta { display: none; }
   html[data-layout="stack"] .menu__item,
-  html[data-layout="side"] .menu__item { padding: clamp(5px, 1.2vh, 10px) 0; }
+  html[data-layout="side"] .menu__item { padding: clamp(4px, 1.1vh, 9px) 0; }
 }
 
 /* a touch screen gets the full target even when the layout is desktop-wide */
