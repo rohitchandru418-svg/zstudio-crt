@@ -464,10 +464,10 @@ html.is-reading .cta--float { opacity: 0; pointer-events: none; }
 .menu__item {
   position: relative;
   display: grid;
-  grid-template-columns: 28px minmax(0, 1fr) 22px;
-  column-gap: 12px;
+  grid-template-columns: 28px minmax(0, 1fr) 24px;
+  column-gap: 16px;
   align-items: center;
-  padding: clamp(10px, 1.9vh, 17px) 0;
+  padding: clamp(14px, 2.6vh, 24px) 0;
   border-top: 1px solid var(--line);
   text-decoration: none;
   color: var(--paper);
@@ -539,13 +539,13 @@ html.is-reading .cta--float { opacity: 0; pointer-events: none; }
   border-top: 1px solid var(--line);
   display: flex;
   flex-direction: column;
-  gap: clamp(10px, 1.8vh, 16px);
+  gap: clamp(12px, 2vh, 18px);
 }
-/* 40px = the 28px index column + its 12px gap, so the address sits on the
+/* 44px = the 28px index column + its 16px gap, so the address sits on the
    same left edge as every label above it */
 .menu__contact {
   display: grid;
-  grid-template-columns: 40px minmax(0, 1fr);
+  grid-template-columns: 44px minmax(0, 1fr);
   row-gap: 6px;
   align-items: baseline;
 }
@@ -1071,8 +1071,8 @@ html[data-layout="side"] .menu__nav { flex: 0 0 auto; }
 html[data-layout="stack"] .menu__item,
 html[data-layout="side"] .menu__item {
   grid-template-columns: 24px minmax(0, 1fr) 20px;
-  column-gap: 10px;
-  padding: clamp(6px, 1.6vh, 16px) 0;
+  column-gap: 12px;
+  padding: clamp(8px, 2.1vh, 20px) 0;
 }
 html[data-layout="stack"] .menu__label,
 html[data-layout="side"] .menu__label {
@@ -1080,7 +1080,7 @@ html[data-layout="side"] .menu__label {
   white-space: nowrap;
 }
 html[data-layout="stack"] .menu__contact,
-html[data-layout="side"] .menu__contact { grid-template-columns: 34px minmax(0, 1fr); }
+html[data-layout="side"] .menu__contact { grid-template-columns: 36px minmax(0, 1fr); }
 html[data-layout="stack"] .menu__index,
 html[data-layout="side"] .menu__index { font-size: clamp(11px, 1.7vh, 13px); }
 html[data-layout="stack"] .menu__foot,
@@ -1171,7 +1171,7 @@ html.is-reading .marvin-dock { opacity: 0; pointer-events: none; }
 
 /* short desktop window: tighten the rows before dropping anything */
 @media (max-height: 800px) {
-  html[data-layout="desktop"] .menu__item { padding: 9px 0; }
+  html[data-layout="desktop"] .menu__item { padding: 13px 0; }
   html[data-layout="desktop"] .menu__label { font-size: clamp(21px, 1.9vw, 27px); }
   html[data-layout="desktop"] .menu__foot { gap: 8px; margin-top: 12px; padding-top: 12px; }
   html[data-layout="desktop"] .menu__social a { width: 32px; height: 32px; }
@@ -1179,7 +1179,8 @@ html.is-reading .marvin-dock { opacity: 0; pointer-events: none; }
 
 /* very short desktop window: the copyright is the first casualty */
 @media (max-height: 745px) {
-  html[data-layout="desktop"] .menu__foot { gap: 6px; }
+  html[data-layout="desktop"] .menu__item { padding: 11px 0; }
+  html[data-layout="desktop"] .menu__foot { gap: 8px; }
   html[data-layout="desktop"] .menu__copy { display: none; }
 }
 
