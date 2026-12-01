@@ -253,7 +253,7 @@
   var measure = el('span', 'mv-measure');
   var input = el('input', 'mv-input');
   input.type = 'text';
-  input.placeholder = 'Tell me about the problem...';
+  input.placeholder = 'Type a message...';
   input.setAttribute('aria-label', 'Your message to Marvin');
   input.setAttribute('autocomplete', 'off');
   input.setAttribute('spellcheck', 'false');

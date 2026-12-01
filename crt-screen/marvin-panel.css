@@ -748,7 +748,7 @@
    ------------------------------------------------------------ */
 .mv-head__close { display: none; }
 
-@media (max-width: 760px) {
+@media (max-width: 1023px), (max-height: 560px) {
   /* full-height sheet: a header bar, a scrolling thread, a pinned composer */
   .mv-panel {
     padding: calc(env(safe-area-inset-top, 0px) + 52px) 18px calc(env(safe-area-inset-bottom, 0px) + 12px);
@@ -762,7 +762,7 @@
   }
   .mv-head__right { width: 100%; }
   .mv-channels { width: 100%; }
-  .mv-ch { flex: 1 1 0; justify-content: center; padding: 9px 8px; min-height: 38px; }
+  .mv-ch { flex: 1 1 0; justify-content: center; padding: 9px 8px; min-height: var(--tap); }
   .mv-ch i { display: inline; }
 
   /* fade the thread as it slips under the header bar */
@@ -781,7 +781,7 @@
 
   .mv-status { min-height: 30px; color: var(--text-2); }
   .mv-chips { gap: 8px; }
-  .mv-chip { padding: 8px 12px; min-height: 36px; color: var(--text-2); }
+  .mv-chip { padding: 10px 12px; min-height: var(--tap); color: var(--text-2); }
 
   .mv-inputrow {
     position: sticky; bottom: 0;
@@ -789,8 +789,8 @@
     background: #0b0908;
   }
   .mv-field { min-height: 46px; }
-  .mv-mic { width: 44px; height: 44px; }
-  .mv-send { height: 44px; padding: 0 14px; }
+  .mv-mic { width: var(--tap); height: var(--tap); }
+  .mv-send { min-height: var(--tap); padding: 0 14px; }
 
   /* one human handoff + one big close; the voice controls are inert here */
   .mv-foot { justify-content: space-between; align-items: center; gap: 12px; margin-top: 10px; }
@@ -888,3 +888,33 @@ html.mv-lock body {
 }
 
 .mv-progress[hidden] { display: none; }
+
+/* ------------------------------------------------------------
+   phone + tablet touch sizing (all orientations)
+   Keyed off the layout mode the page assigns, so it covers every
+   phone/tablet case (portrait, landscape, tablet) the width media
+   queries alone can miss. --tapm divides out the panel's CRT-curvature
+   scaleY (~.97-.997) so the *rendered* target still clears 44px.
+   ------------------------------------------------------------ */
+html[data-layout="stack"],
+html[data-layout="side"] { --tapm: calc(var(--tap) / 0.97); }
+html[data-layout="stack"] .mv-ch,
+html[data-layout="side"] .mv-ch { min-height: var(--tapm); }
+html[data-layout="stack"] .mv-ch i,
+html[data-layout="side"] .mv-ch i { font-size: 12px; opacity: .7; }
+html[data-layout="stack"] .mv-chip,
+html[data-layout="side"] .mv-chip { min-height: var(--tapm); }
+html[data-layout="stack"] .mv-input,
+html[data-layout="side"] .mv-input { min-height: var(--tapm); }
+html[data-layout="stack"] .mv-mic,
+html[data-layout="side"] .mv-mic { width: var(--tap); height: var(--tapm); }
+html[data-layout="stack"] .mv-send,
+html[data-layout="side"] .mv-send { min-height: var(--tapm); }
+html[data-layout="stack"] .mv-head__close,
+html[data-layout="side"] .mv-head__close { width: var(--tap); height: var(--tapm); }
+html[data-layout="stack"] .mv-foot__link,
+html[data-layout="side"] .mv-foot__link { min-height: var(--tapm); }
+html[data-layout="stack"] .mv-close,
+html[data-layout="side"] .mv-close { min-height: var(--tapm); }
+html[data-layout="stack"] .mv-close kbd,
+html[data-layout="side"] .mv-close kbd { font-size: 11px; }

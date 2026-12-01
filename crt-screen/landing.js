@@ -524,14 +524,17 @@
     var cols = chooseCols(count, g).cols;
     var cw = cards[0].w, ch = cards[0].h;
     var rows = Math.ceil(count / cols);
-    var totalW = cols * cw + (cols - 1) * g.gap;
     var totalH = rows * ch + (rows - 1) * g.gap;
-    var startX = g.left + Math.max(0, (g.right - g.left - totalW) / 2);
     var startY = g.top + Math.max(0, (g.bottom - g.top - totalH) / 2);
     cards.forEach(function (c, i) {
-      var col = i % cols, row = Math.floor(i / cols);
+      var row = Math.floor(i / cols), col = i - row * cols;
+      /* centre each row on its own width so a partial last row (e.g. 7 prints
+         in 3 columns) sits balanced instead of hugging the left edge */
+      var rowN = Math.min(cols, count - row * cols);
+      var rowW = rowN * cw + (rowN - 1) * g.gap;
+      var rowStartX = g.left + Math.max(0, (g.right - g.left - rowW) / 2);
       c.hrot = 0;
-      c.hx = startX + cw / 2 + col * (cw + g.gap);
+      c.hx = rowStartX + cw / 2 + col * (cw + g.gap);
       c.hy = startY + ch / 2 + row * (ch + g.gap);
       if (c.home) {
         c.tx = c.hx; c.ty = c.hy; c.trot = 0;

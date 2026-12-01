@@ -803,3 +803,72 @@ html.is-lean .fx__band { animation: none; opacity: 0; }
   transform: translateZ(0);
   contain: paint;
 }
+
+/* ------------------------------------------------------------
+   phone + tablet polish
+   Scoped to the layout modes landing.js assigns to touch sizes, so it also
+   reaches landscape phones (wide but short) that the max-width:760 block
+   above misses, and tablets that fall between 760 and 1024.
+   ------------------------------------------------------------ */
+html[data-layout="stack"],
+html[data-layout="side"] {
+  /* lift the two smallest label steps above the legibility floor */
+  --fs-micro: 12px;
+  --fs-2xs: 12.5px;
+}
+
+/* header controls earn a full 44px touch target (they were 32px tall) */
+html[data-layout="stack"] .sound,
+html[data-layout="side"] .sound,
+html[data-layout="stack"] .menu-open,
+html[data-layout="side"] .menu-open {
+  min-height: var(--tap);
+  min-width: var(--tap);
+  align-items: center;
+  margin: 0;
+  padding: 8px 10px;
+}
+html[data-layout="stack"] .menu-open,
+html[data-layout="side"] .menu-open { justify-content: flex-end; }
+
+/* primary action and the reading-view link meet the same floor */
+html[data-layout="stack"] .cta,
+html[data-layout="side"] .cta { min-height: var(--tap); }
+html[data-layout="stack"] .story__next,
+html[data-layout="side"] .story__next {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+}
+
+/* keep the top chrome and its close buttons clear of a notch / dynamic island */
+html[data-layout="stack"] .hud__top,
+html[data-layout="side"] .hud__top {
+  top: calc(var(--crt-corner, 12px) + 48px + env(safe-area-inset-top, 0px));
+}
+html[data-layout="stack"] .story__close,
+html[data-layout="side"] .story__close {
+  top: calc(var(--pad) + env(safe-area-inset-top, 0px));
+  right: calc(var(--pad) + env(safe-area-inset-right, 0px));
+}
+html[data-layout="stack"] .menu__panel,
+html[data-layout="side"] .menu__panel {
+  padding-top: calc(var(--pad) + env(safe-area-inset-top, 0px));
+  padding-right: calc(var(--pad) + env(safe-area-inset-right, 0px));
+}
+
+/* menu: close and contact links meet the touch floor too */
+html[data-layout="stack"] .menu__close,
+html[data-layout="side"] .menu__close {
+  min-height: var(--tap);
+  min-width: var(--tap);
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+html[data-layout="stack"] .menu__foot a,
+html[data-layout="side"] .menu__foot a {
+  min-height: var(--tap);
+  display: inline-flex;
+  align-items: center;
+}

@@ -271,3 +271,9 @@
   .marvin__bubble { transition: opacity .2s linear; transform: none; }
   .m-ex, .m-mouth__l { transition: opacity .12s linear; }
 }
+
+/* phone / tablet: the corner greeter must stay readable */
+html[data-layout="stack"] .marvin__bubble,
+html[data-layout="side"] .marvin__bubble { font-size: 12.5px; }
+html[data-layout="stack"] .marvin__label,
+html[data-layout="side"] .marvin__label { font-size: 11px; }
