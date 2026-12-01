@@ -710,9 +710,9 @@
   var WIND = {
     enabled: true, strength: 6.26, dragStrength: 0.3, radius: 340,
     minSpeed: 120, maxSpeed: 2600, speedCurve: 1.6, strokePause: 220,
-    impulse: 0.2, drift: 1, mass: 0.7, friction: 2.75, spin: 1.55,
-    lift: 0.9, tilt: 1.4, tiltX: 0.22, tiltZ: 0.16,
-    response: 9, decay: 1.25, variation: 0.76
+    impulse: 0.2, drift: 1, mass: 0.7, friction: 2.75, spin: 0.5,
+    lift: 0.9, tilt: 0.85, tiltX: 0.18, tiltZ: 0.12,
+    response: 7, decay: 1.25, variation: 0.76
   };
   var windSample = createWindSample();
   var windState = {
@@ -948,7 +948,7 @@
       advanceWindMotion(motion, 0, 0, 0, dt, WIND);
 
       if (c.drag) {
-        c.windTwist = settleWind(c.windTwist, clamp(motion.spinVelocity * 0.08, -0.18, 0.18), dt, WIND.response);
+        c.windTwist = settleWind(c.windTwist, clamp(motion.spinVelocity * 0.06, -0.12, 0.12), dt, WIND.response);
       } else {
         var dx = motion.dx, dy = motion.dz;
         var windScale = c.w / 0.58;
@@ -962,8 +962,9 @@
           c.ry = cl.y;
           c.x = cl.x;
           c.y = cl.y;
-          c.restRot += motion.dyaw;
-          c.rot += motion.dyaw;
+          var dyaw = clamp(motion.dyaw, -0.03, 0.03);
+          c.restRot += dyaw;
+          c.rot += dyaw;
           c.vx = 0;
           c.vy = 0;
         }
@@ -3166,7 +3167,17 @@
     });
 
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && open) setOpen(false);
+      if (!open) return;
+      if (e.key === 'Escape') { setOpen(false); return; }
+      if (e.key !== 'Tab') return;
+      var f = menuEl.querySelectorAll('a[href], button, [tabindex]:not([tabindex="-1"])');
+      if (!f.length) return;
+      var first = f[0], last = f[f.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault(); last.focus({ preventScroll: true });
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault(); first.focus({ preventScroll: true });
+      }
     });
   })();
 

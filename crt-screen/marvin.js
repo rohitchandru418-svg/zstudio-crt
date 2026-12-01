@@ -6,7 +6,7 @@
 (function () {
   if (window.__marvin) return;
 
-  var PANEL_CSS = 'marvin-panel.css?v=53';
+  var PANEL_CSS = 'marvin-panel.css?v=54';
   var PANEL_JS = 'marvin-panel.js?v=59';
 
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;

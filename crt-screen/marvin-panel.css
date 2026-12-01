@@ -918,3 +918,30 @@ html[data-layout="stack"] .mv-close,
 html[data-layout="side"] .mv-close { min-height: var(--tapm); }
 html[data-layout="stack"] .mv-close kbd,
 html[data-layout="side"] .mv-close kbd { font-size: 11px; }
+
+/* ------------------------------------------------------------
+   flow polish: welcome state, chip hint, primary send
+   ------------------------------------------------------------ */
+/* the conversation sits at the bottom (chat-style); while it is empty
+   the welcome centres in the tube instead of hugging the composer */
+.mv-pane__scroll:has(.mv-log:empty) .mv-thread {
+  margin-top: auto;
+  margin-bottom: auto;
+}
+.mv-chips::before {
+  content: "Try one of these";
+  flex: 0 0 100%;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--fs-micro);
+  letter-spacing: var(--track-wide);
+  text-transform: uppercase;
+  color: var(--text-3);
+  margin: 2px 0 4px;
+}
+/* the send key reads as the primary action once there is something to send */
+.mv-send:not(:disabled) {
+  background: rgb(239 232 220 / .92);
+  border-color: rgb(239 232 220 / .92);
+  color: #14100c;
+}
+.mv-send:not(:disabled):hover { background: #fff; border-color: #fff; }
