@@ -486,7 +486,7 @@ html[data-layout="desktop"] .menu__nav {
 }
 html[data-layout="desktop"] .menu__item {
   flex: 1 1 0;
-  max-height: 92px;
+  max-height: 76px;
   /* vertical padding only: the hover indent still sets padding-left */
   padding-top: 0;
   padding-bottom: 0;
