@@ -945,3 +945,42 @@ html[data-layout="side"] .mv-close kbd { font-size: 11px; }
   color: #14100c;
 }
 .mv-send:not(:disabled):hover { background: #fff; border-color: #fff; }
+
+/* ------------------------------------------------------------
+   minimal mode: quiet the chrome so the conversation leads
+   ------------------------------------------------------------ */
+/* channels read as a quiet text row — no box, no dividers, no 01/02/03 */
+.mv-channels {
+  border: 0;
+  border-radius: 0;
+  gap: clamp(14px, 2.4vw, 26px);
+  overflow: visible;
+  align-items: center;
+}
+.mv-ch {
+  padding: 6px 0;
+  min-height: 0;
+  border: 0;
+  gap: 0;
+  background: none;
+  color: var(--text-3);
+  letter-spacing: .1em;
+}
+.mv-ch i { display: none; }
+.mv-ch:not(:disabled):hover { color: #efe8dc; background: none; }
+.mv-ch[aria-selected="true"] {
+  color: #efe8dc;
+  background: none;
+}
+.mv-ch:disabled { opacity: .22; }
+.mv-ch:focus-visible { outline: 1px solid rgb(239 232 220 / .5); outline-offset: 3px; }
+
+/* header keeps the mark and the name, not the internal label */
+.mv-head__meta { display: none; }
+
+/* the idle line is noise; Marvin only speaks while he is working */
+.mv-status:not([data-tone]), .mv-status[data-tone=""], .mv-status[data-tone="idle"] { display: none; }
+
+/* one human handoff and one close; the inert voice controls go */
+.mv-voice, .mv-mute, .mv-mic { display: none; }
+.mv-close kbd { display: none; }
